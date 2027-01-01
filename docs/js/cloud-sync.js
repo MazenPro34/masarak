@@ -1,4 +1,4 @@
-/* Masarak v2.4 — Zero-Dependency Supabase Cloud Sync Engine */
+/* Masarak v3.0 — Zero-Dependency Supabase Cloud Sync & Analytics Engine */
 (function (global) {
   'use strict';
 
@@ -141,7 +141,7 @@
     var cfg = getConfig();
     if (!cfg.url || !cfg.anonKey) return { ok: false, session: null, needs_confirmation: false, error_ar: 'السحابة غير مفعّلة.' };
     try {
-      var res = await fetch(cfg.url + '/auth/v1/signup?redirect_to=' + encodeURIComponent('https://masarak-app-82kh.netlify.app/'), {
+      var res = await fetch(cfg.url + '/auth/v1/signup?redirect_to=' + encodeURIComponent('https://masarak-pro.netlify.app/'), {
         method: 'POST',
         headers: restHeaders(cfg),
         body: JSON.stringify({ email: email, password: password }),
@@ -392,6 +392,50 @@
     } catch (e) { return null; }
   }
 
+  async function recordPortfolioView(username, pageType) {
+    var cfg = getConfig();
+    if (!cfg.url || !cfg.anonKey || !username) return false;
+    var clean = String(username).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32);
+    if (clean.length < 3) return false;
+    var type = pageType === 'cv' ? 'cv' : 'portfolio';
+    var guardKey = 'masarak_viewed_' + type + '_' + clean;
+    try {
+      if (sessionStorage.getItem(guardKey) === '1') return false;
+      sessionStorage.setItem(guardKey, '1');
+    } catch (e) {}
+    try {
+      var res = await fetch(cfg.url + '/rest/v1/portfolio_views', {
+        method: 'POST',
+        headers: restHeaders(cfg),
+        body: JSON.stringify({ profile_username: clean, page_type: type }),
+      });
+      return res.ok;
+    } catch (e) { return false; }
+  }
+
+  async function getPortfolioAnalytics(username) {
+    var cfg = getConfig();
+    if (!cfg.url || !cfg.anonKey || !username) return { total: 0, portfolio: 0, cv: 0 };
+    var clean = String(username).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32);
+    if (clean.length < 3) return { total: 0, portfolio: 0, cv: 0 };
+    try {
+      var res = await fetch(
+        cfg.url + '/rest/v1/portfolio_views?select=page_type&profile_username=eq.' + encodeURIComponent(clean),
+        { headers: restHeaders(cfg) }
+      );
+      if (!res.ok) return { total: 0, portfolio: 0, cv: 0 };
+      var rows = await res.json();
+      if (!Array.isArray(rows)) return { total: 0, portfolio: 0, cv: 0 };
+      var portfolio = 0;
+      var cv = 0;
+      for (var i = 0; i < rows.length; i++) {
+        if (rows[i] && rows[i].page_type === 'cv') cv++;
+        else portfolio++;
+      }
+      return { total: portfolio + cv, portfolio: portfolio, cv: cv };
+    } catch (e) { return { total: 0, portfolio: 0, cv: 0 }; }
+  }
+
   global.MasarakCloud = {
     getConfig: getConfig,
     isEnabled: isEnabled,
@@ -411,5 +455,7 @@
     deleteProject: deleteProject,
     syncTask: syncTask,
     fetchPublicPortfolio: fetchPublicPortfolio,
+    recordPortfolioView: recordPortfolioView,
+    getPortfolioAnalytics: getPortfolioAnalytics,
   };
 })(window);

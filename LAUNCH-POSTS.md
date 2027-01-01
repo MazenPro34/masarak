@@ -1,6 +1,6 @@
-# حزمة إطلاق وتسويق «مسارك» — Masarak v2.5
+# حزمة إطلاق وتسويق «مسارك» — Masarak v3.0
 
-استخدم النصوص الجاهزة التالية لجلب أول 20–100 طالب وخريج لتجربة التطبيق ومشاركة تجربتك كخريج يبني منتجه الخاص.
+استخدم النصوص الجاهزة التالية لجلب أول 50–100 طالب وخريج لتجربة التطبيق ومشاركة تجربتك كخريج يبني منتجه الخاص.
 
 ---
 
@@ -8,17 +8,17 @@
 
 بعد التخرج من تقنية المعلومات، أكثر شيء كان يشتتني هو كثرة المسارات والدورات دون مشروع حقيقي موثّق جاهز للتقديم على الشركات.
 
-لهذا السبب بنيت تطبيق **«مسارك — Masarak»** (الإصدار **`v2.5`** المتصل بالسحابة) ليكون رفيقاً عملياً لأي طالب أو خريج تقنية معلومات:
-✅ 4 مسارات واضحة ومطلوبة في السوق (الذكاء الاصطناعي، الأمن السيبراني، تطوير الويب، تطبيقات الموبايل)
+لهذا السبب أطلقت اليوم **`«مسارك — Masarak v3.0»`** ليكون رفيقاً عملياً لأي طالب أو خريج تقنية معلومات:
+✅ 4 مسارات مطلوبة في السوق (الذكاء الاصطناعي، الأمن السيبراني، تطوير الويب، تطبيقات الموبايل)
 ✅ 12 مشروعاً عملياً متدرجاً مقسمة إلى خطوات تنفيذ واضحة
-✅ مزامنة سحابية حقيقية عبر جميع أجهزتك (Supabase PostgreSQL + RLS)
-✅ معارض الخريجين المنشورة + رابط معرض أعمال عام موثّق سحابياً مع QR Code
-✅ فاحص جاهزية مستودع GitHub للتوظيف (تقييم من 100%)
-✅ صياغة احترافية للمشروع ونقاط السيرة الذاتية بالعربية والإنجليزية + بطاقة إنجاز جاهزة لـ LinkedIn
+✅ **المرشد الذكي (AI Mentor):** يولّد لك ملف `README.md` احترافي لـ GitHub + مقابلة تقنية تجريبية من 5 أسئلة مخصصة لمشروعك!
+✅ **شهادة إتمام مسار رقمية موثّقة** مع `QR Code` قابلة للتحميل بصيغة PNG عالية الدقة
+✅ **عدّاد زيارات حي** لمعرض أعمالك وسيرتك الذاتية (`ATS CV`)
+✅ مزامنة سحابية حقيقية عبر جميع أجهزتك (`Supabase PostgreSQL + RLS`)
 
 جرّب التطبيق الآن مجاناً على الويب أو حمّل تطبيق الأندرويد:
-🌐 الويب: https://masarak-app-82kh.netlify.app/
-📱 أندرويد (APK v2.5): https://github.com/MazenPro34/masarak/releases/latest/download/masarak-android.apk
+🌐 الويب (سريع على الجوال): https://masarak-pro.netlify.app/
+📱 أندرويد (APK v3.0): https://github.com/MazenPro34/masarak/releases/latest/download/masarak-android.apk
 
 يسعدني جداً سماع رأيكم وملاحظاتكم لتطوير النسخة القادمة!
 
@@ -30,16 +30,15 @@
 
 Like many IT graduates, I struggled with choice overload—jumping between courses without shipping a structured, recruiter-ready portfolio.
 
-So I built **Masarak (مسارك) v2.5**, a mobile-first app backed by live **Supabase PostgreSQL + RLS** cloud sync that guides IT students and graduates from choosing a track to shipping verified real-world projects:
+Today I'm launching **Masarak (مسارك) v3.0**, a fast mobile-first platform powered by **Netlify AI Gateway** and **Supabase PostgreSQL + RLS**:
 - 4 market-aligned tracks: AI Engineering, Cybersecurity, Web Development, and Mobile Apps
 - 12 tiered hands-on projects with actionable checklists & streak tracking
-- Cross-device cloud sync, Community Portfolio Showcase, and verified public portfolio URLs
-- Live GitHub Repository Readiness Audit (0–100 score + language detection)
-- Bilingual (AR/EN) case studies, ATS CV export, and LinkedIn share cards with QR codes
-- Live web app + offline-capable Android APK
+- **Built-in AI Mentor:** generates recruiter-ready `README.md` files and tailored 5-question technical mock interviews
+- **Verified QR Track Certificates** exported as high-res PNG (`1400×990`)
+- **Live Portfolio & CV View Analytics**, Community Showcase, and Live GitHub Audit (0–100 score)
 
-Try it live: https://masarak-app-82kh.netlify.app/
-Android APK (v2.5): https://github.com/MazenPro34/masarak/releases/latest/download/masarak-android.apk
+Try it live: https://masarak-pro.netlify.app/
+Android APK (v3.0): https://github.com/MazenPro34/masarak/releases/latest/download/masarak-android.apk
 
 Feedback from fellow developers, students, and hiring managers is always welcome!
 
@@ -50,11 +49,11 @@ Feedback from fellow developers, students, and hiring managers is always welcome
 ## 3. رسالة قصيرة لدعوة زملاء الجامعة (واتساب / تيليجرام)
 
 السلام عليكم يا شباب 👋
-أطلقت التحديث الجديد **`v2.5`** من تطبيق **«مسارك»** المتصل بالسحابة!
-يساعد طلاب وخريجي تقنية المعلومات يرتّبوا مشاريعهم العملية ويطلعوا بمعرض أعمال موثّق وسيرة ذاتية ATS جاهزة للتقديم على الشركات (الذكاء الاصطناعي · الأمن السيبراني · تطوير الويب · تطبيقات الموبايل).
+أطلقت الإصدار الثالث **`v3.0`** من تطبيق **«مسارك»**!
+يساعد طلاب وخريجي تقنية المعلومات يرتّبوا مشاريعهم العملية ويطلعوا بمعرض أعمال موثّق + شهادة إنجاز بـ QR + سيرة ذاتية ATS + مرشد ذكي يجهّزك للمقابلات التقنية ويكتب لك `README.md` احترافي.
 
-الرابط المباشر للتجربة (على الجوال أو الكمبيوتر):
-https://masarak-app-82kh.netlify.app/
+الرابط المباشر السريع (يفتح فوراً على Chrome في الجوال):
+https://masarak-pro.netlify.app/
 
 وتطبيق الأندرويد (APK):
 https://github.com/MazenPro34/masarak/releases/latest/download/masarak-android.apk

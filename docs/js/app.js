@@ -55,7 +55,7 @@
       const name = el.getAttribute('data-icon');
       el.innerHTML = icon(name);
     });
-    ['closeCustomModal', 'closeQrModal', 'closeInfoModal', 'closeShareModal'].forEach((id) => {
+    ['closeCustomModal', 'closeQrModal', 'closeInfoModal', 'closeShareModal', 'closeCertModal'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.innerHTML = icon('x');
     });
@@ -91,6 +91,7 @@
     adminSettings: null,
     shareData: null,
     shareLang: 'ar',
+    certData: null,
     cloudStatus: null,
     community: [],
   };
@@ -547,11 +548,18 @@
           ? `<div class="track-strip">
               <div class="track-strip-top">
                 <h3>${esc(selectedTrack.name_ar)}</h3>
-                ${
-                  isActive
-                    ? '<span class="tag tag-accent">المسار النشط</span>'
-                    : `<button type="button" class="btn btn-primary btn-sm" id="setActiveTrackBtn" data-track-id="${selectedTrack.id}">اعتماد المسار</button>`
-                }
+                <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                  ${
+                    selectedTrack.progress_percent === 100 || selectedTrack.completed_projects >= 1
+                      ? `<button type="button" class="btn btn-gold btn-sm" id="openTrackCertBtn" data-cert-track="${selectedTrack.id}">إصدار الشهادة</button>`
+                      : ''
+                  }
+                  ${
+                    isActive
+                      ? '<span class="tag tag-accent">المسار النشط</span>'
+                      : `<button type="button" class="btn btn-primary btn-sm" id="setActiveTrackBtn" data-track-id="${selectedTrack.id}">اعتماد المسار</button>`
+                  }
+                </div>
               </div>
               <p class="track-strip-desc">${esc(selectedTrack.description_ar)}</p>
               <div class="track-strip-foot">
@@ -595,6 +603,13 @@
         } catch (err) {
           toast(err.message, 'error');
         }
+      });
+    }
+
+    const certBtn = document.getElementById('openTrackCertBtn');
+    if (certBtn) {
+      certBtn.addEventListener('click', () => {
+        openCertModal(Number(certBtn.getAttribute('data-cert-track')));
       });
     }
   }
@@ -732,6 +747,20 @@
                     <textarea id="wsBulletsEn" class="textarea ltr" style="min-height:84px;">${esc(bulletsEnText)}</textarea>
                   </div>
                 </div>
+              </div>
+
+              <div class="section-block">
+                <div class="section-block-head">
+                  <div>
+                    <h3>المرشد الذكي (AI Mentor)</h3>
+                    <p>ولّد ملف README.md احترافي لـ GitHub أو تدرّب على 5 أسئلة مقابلة تقنية خاصة بمشروعك.</p>
+                  </div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-soft btn-sm" id="wsGenReadmeBtn">توليد README.md</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="wsMockInterviewBtn">مقابلة تقنية تجريبية</button>
+                  </div>
+                </div>
+                <div id="wsMentorResult"></div>
               </div>
 
               <div class="setting-row">
@@ -929,6 +958,103 @@
         }
       });
 
+      const mentorPayload = () => ({
+        title_ar: p.title_ar,
+        title_en: p.title_en,
+        track_name_ar: p.track_name_ar,
+        track_name_en: p.track_name_en,
+        raw_notes: document.getElementById('wsRawNotes').value,
+        tech_stack: document.getElementById('wsTech').value,
+        github_url: document.getElementById('wsGithub').value,
+        demo_url: document.getElementById('wsDemo').value,
+        completed_tasks: state.activeProject.tasks.filter((t) => t.is_done).map((t) => t.title_ar),
+        author_name: state.user ? state.user.name : '',
+        portfolio_url: state.portfolioUrl || 'https://masarak-pro.netlify.app/',
+      });
+
+      const genReadmeBtn = document.getElementById('wsGenReadmeBtn');
+      if (genReadmeBtn) {
+        genReadmeBtn.addEventListener('click', async () => {
+          const out = document.getElementById('wsMentorResult');
+          genReadmeBtn.disabled = true;
+          genReadmeBtn.textContent = 'جاري التوليد...';
+          try {
+            const res = await api('/api/mentor', {
+              method: 'POST',
+              body: JSON.stringify({ ...mentorPayload(), mode: 'readme' }),
+            });
+            const readmeText = res.readme || '';
+            const badge = res.provider === 'netlify-ai-gateway' ? 'Netlify AI Gateway' : 'المحرك الذكي المدمج';
+            out.innerHTML = `
+              <div class="mentor-box">
+                <div class="mentor-head">
+                  <span class="tag tag-success">جاهز (${esc(badge)})</span>
+                  <button type="button" class="btn btn-primary btn-sm" id="copyMentorReadmeBtn">نسخ README.md</button>
+                </div>
+                <pre class="mentor-pre" id="mentorReadmePre">${esc(readmeText)}</pre>
+              </div>
+            `;
+            document.getElementById('copyMentorReadmeBtn').addEventListener('click', async () => {
+              try {
+                await navigator.clipboard.writeText(readmeText);
+                toast('تم نسخ ملف README.md', 'success');
+              } catch {
+                toast('تعذر النسخ التلقائي');
+              }
+            });
+            toast('تم توليد ملف README.md الاحترافي', 'success');
+          } catch (err) {
+            toast(err.message, 'error');
+          } finally {
+            genReadmeBtn.disabled = false;
+            genReadmeBtn.textContent = 'توليد README.md';
+          }
+        });
+      }
+
+      const interviewBtn = document.getElementById('wsMockInterviewBtn');
+      if (interviewBtn) {
+        interviewBtn.addEventListener('click', async () => {
+          const out = document.getElementById('wsMentorResult');
+          interviewBtn.disabled = true;
+          interviewBtn.textContent = 'جاري التحضير...';
+          try {
+            const res = await api('/api/mentor', {
+              method: 'POST',
+              body: JSON.stringify({ ...mentorPayload(), mode: 'interview' }),
+            });
+            const qs = Array.isArray(res.questions) ? res.questions : [];
+            const badge = res.provider === 'netlify-ai-gateway' ? 'Netlify AI Gateway' : 'المحرك الذكي المدمج';
+            out.innerHTML = `
+              <div class="mentor-box">
+                <div class="mentor-head">
+                  <strong style="font-size:13px;">أسئلة المقابلة التقنية المتوقعة (${qs.length})</strong>
+                  <span class="tag tag-accent">${esc(badge)}</span>
+                </div>
+                <div class="interview-list">
+                  ${qs.map((q, idx) => `
+                    <details class="interview-item" ${idx === 0 ? 'open' : ''}>
+                      <summary>${idx + 1}. ${esc(q.q_ar || '')}</summary>
+                      <div class="interview-item-body">
+                        ${q.q_en ? `<div class="interview-en">${esc(q.q_en)}</div>` : ''}
+                        <div><strong>نموذج الإجابة:</strong> ${esc(q.answer_ar || '')}</div>
+                        ${q.tip_ar ? `<div class="interview-tip">نصيحة التوظيف: ${esc(q.tip_ar)}</div>` : ''}
+                      </div>
+                    </details>
+                  `).join('')}
+                </div>
+              </div>
+            `;
+            toast('تم تجهيز أسئلة المقابلة التقنية', 'success');
+          } catch (err) {
+            toast(err.message, 'error');
+          } finally {
+            interviewBtn.disabled = false;
+            interviewBtn.textContent = 'مقابلة تقنية تجريبية';
+          }
+        });
+      }
+
       async function saveSubmission(targetStatus) {
         const res = await api(`/api/projects/${p.id}/submit`, {
           method: 'PUT',
@@ -1004,6 +1130,7 @@
             <h3>رابط معرض الأعمال العام</h3>
             <p>مرتب بالعربية والإنجليزية مع رمز QR وإمكانية الحفظ PDF.</p>
           </div>
+          <span class="analytics-pill" id="portfolioViewsBadge">جاري حساب الزيارات...</span>
         </div>
         <input type="text" class="share-url-input" id="portfolioUrlInput" readonly value="${esc(url)}" />
         <div class="share-btn-row-4">
@@ -1024,6 +1151,11 @@
             <span>CV</span>
           </a>
         </div>
+        ${
+          completedCount >= 1
+            ? `<button type="button" class="btn btn-gold btn-sm btn-block" id="portfolioOpenCertBtn">إصدار شهادة المسار الموثّقة (QR)</button>`
+            : ''
+        }
       </section>
 
       <div class="section-bar">
@@ -1095,6 +1227,27 @@
     });
 
     document.getElementById('openQrModalBtn').addEventListener('click', openQrModal);
+
+    const portCertBtn = document.getElementById('portfolioOpenCertBtn');
+    if (portCertBtn) {
+      portCertBtn.addEventListener('click', () => {
+        const tid = (state.user && state.user.active_track_id) || (state.tracks[0] && state.tracks[0].id) || 1;
+        openCertModal(tid);
+      });
+    }
+
+    (async () => {
+      const badge = document.getElementById('portfolioViewsBadge');
+      if (!badge) return;
+      try {
+        const a = await api('/api/me/analytics');
+        const cur = document.getElementById('portfolioViewsBadge');
+        if (cur) cur.textContent = `${Number(a.portfolio || 0)} زيارة للمعرض · ${Number(a.cv || 0)} للسيرة الذاتية`;
+      } catch {
+        const cur = document.getElementById('portfolioViewsBadge');
+        if (cur) cur.textContent = '0 زيارات';
+      }
+    })();
 
     content.querySelectorAll('[data-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1825,6 +1978,60 @@
     document.getElementById('shareModal').classList.add('hidden');
   }
 
+  async function openCertModal(trackId) {
+    const modal = document.getElementById('certModal');
+    const preview = document.getElementById('certPreviewBox');
+    modal.classList.remove('hidden');
+    preview.innerHTML = '<div style="padding:48px;text-align:center;color:var(--ink-secondary);font-size:13px;">جاري إصدار الشهادة الموثّقة...</div>';
+    try {
+      const data = await api(`/api/tracks/${trackId}/certificate`);
+      state.certData = data;
+      preview.innerHTML = data.svg;
+    } catch (err) {
+      preview.innerHTML = '<div style="padding:28px;text-align:center;color:var(--danger);font-size:13px;">تعذر إصدار الشهادة</div>';
+      toast(err.message, 'error');
+    }
+  }
+
+  function closeCertModal() {
+    document.getElementById('certModal').classList.add('hidden');
+  }
+
+  function downloadCertPng() {
+    if (!state.certData || !state.certData.svg) return;
+    const svgBlob = new Blob([state.certData.svg], { type: 'image/svg+xml;charset=utf-8' });
+    const blobUrl = URL.createObjectURL(svgBlob);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1400;
+        canvas.height = 990;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, 1400, 990);
+        URL.revokeObjectURL(blobUrl);
+        canvas.toBlob((pngBlob) => {
+          if (!pngBlob) return;
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(pngBlob);
+          a.download = `masarak-certificate-${(state.certData && state.certData.code) || 'verified'}.png`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          toast('تم تحميل الشهادة الموثّقة (PNG)', 'success');
+        }, 'image/png');
+      } catch {
+        URL.revokeObjectURL(blobUrl);
+        toast('تعذر تحويل الشهادة، جرّب لقطة شاشة');
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(blobUrl);
+      toast('تعذر تحميل الشهادة', 'error');
+    };
+    img.src = blobUrl;
+  }
+
   function downloadSharePng() {
     if (!state.shareData || !state.shareData.svg) return;
     const svgBlob = new Blob([state.shareData.svg], { type: 'image/svg+xml;charset=utf-8' });
@@ -2045,6 +2252,20 @@
       if (e.target.id === 'shareModal') closeShareModal();
     });
     document.getElementById('downloadSharePngBtn').addEventListener('click', downloadSharePng);
+    document.getElementById('closeCertModal').addEventListener('click', closeCertModal);
+    document.getElementById('certModal').addEventListener('click', (e) => {
+      if (e.target.id === 'certModal') closeCertModal();
+    });
+    document.getElementById('downloadCertPngBtn').addEventListener('click', downloadCertPng);
+    document.getElementById('copyCertLinkBtn').addEventListener('click', async () => {
+      const link = (state.certData && state.certData.verify_url) || state.portfolioUrl;
+      try {
+        await navigator.clipboard.writeText(link);
+        toast('تم نسخ رابط التحقق من الشهادة', 'success');
+      } catch {
+        toast('تعذر النسخ التلقائي');
+      }
+    });
     document.querySelectorAll('[data-share-lang]').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (!state.shareData) return;

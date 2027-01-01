@@ -293,7 +293,104 @@ function buildTracksResponse(userId) {
 // =====================================
 
 app.get('/api/health', (req, res) => {
-  res.json({ ok: true, service: 'masarak', version: '2.4.0', time: new Date().toISOString() });
+  res.json({ ok: true, service: 'masarak', version: '3.0.0', time: new Date().toISOString() });
+});
+
+app.get('/api/me/analytics', requireAuth, async (req, res) => {
+  const sbUrl = String(getSetting('supabase_url') || '').trim().replace(/\/+$/, '');
+  const sbKey = String(getSetting('supabase_anon_key') || '').trim();
+  if (!sbUrl || !sbKey) return res.json({ total: 0, portfolio: 0, cv: 0 });
+  try {
+    const hdrs = { apikey: sbKey, 'Content-Type': 'application/json' };
+    if (sbKey.startsWith('eyJ')) hdrs.Authorization = `Bearer ${sbKey}`;
+    const r = await fetch(
+      `${sbUrl}/rest/v1/portfolio_views?select=page_type&profile_username=eq.${encodeURIComponent(req.user.username)}`,
+      { headers: hdrs }
+    );
+    if (!r.ok) return res.json({ total: 0, portfolio: 0, cv: 0 });
+    const rows = await r.json();
+    let portfolio = 0;
+    let cv = 0;
+    if (Array.isArray(rows)) {
+      for (const row of rows) {
+        if (row && row.page_type === 'cv') cv++;
+        else portfolio++;
+      }
+    }
+    res.json({ total: portfolio + cv, portfolio, cv });
+  } catch {
+    res.json({ total: 0, portfolio: 0, cv: 0 });
+  }
+});
+
+app.get('/api/tracks/:trackId/certificate', requireAuth, async (req, res) => {
+  const trackId = Number(req.params.trackId);
+  const track = db.prepare('SELECT * FROM tracks WHERE id = ?').get(trackId)
+    || db.prepare('SELECT * FROM tracks ORDER BY sort_order ASC LIMIT 1').get();
+  if (!track) return res.status(404).json({ error: 'المسار غير موجود' });
+  const doneProjs = db.prepare(
+    "SELECT COUNT(*) AS c FROM user_projects WHERE user_id = ? AND track_id = ? AND status = 'completed'"
+  ).get(req.user.id, track.id).c;
+  const verifyUrl = getPortfolioUrl(req, req.user.username);
+  const code = `MSR-${new Date().getFullYear()}-${String(track.slug || 'IT').slice(0, 2).toUpperCase()}-${String(req.user.username).slice(0, 4).toUpperCase()}`;
+  const escXml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const qrRaw = await QRCode.toString(verifyUrl, { type: 'svg', margin: 1, width: 140, color: { dark: '#4D2C87', light: '#FFFFFF' } });
+  const qrInner = qrRaw.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
+  const vbMatch = qrRaw.match(/viewBox="([^"]+)"/);
+  const vb = vbMatch ? vbMatch[1] : '0 0 33 33';
+  const issueDate = new Date().toISOString().slice(0, 10);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="990" viewBox="0 0 1400 990">
+    <rect width="1400" height="990" fill="#4D2C87"/>
+    <rect x="40" y="40" width="1320" height="910" rx="28" fill="#FFFFFF" stroke="#F5B818" stroke-width="6"/>
+    <rect x="64" y="64" width="1272" height="862" rx="18" fill="none" stroke="#DDD6EB" stroke-width="2.5"/>
+    <circle cx="700" cy="148" r="44" fill="#4D2C87"/>
+    <path d="M678 160 L692 142 L706 152 L722 132" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="722" cy="132" r="6" fill="#F5B818"/>
+    <text x="700" y="242" text-anchor="middle" fill="#4D2C87" font-family="Cairo, Segoe UI, sans-serif" font-size="38" font-weight="800">شهادة إتمام وإنجاز عملي</text>
+    <text x="700" y="286" text-anchor="middle" fill="#6E6880" font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="22" font-weight="700" letter-spacing="2">CERTIFICATE OF PRACTICAL ACHIEVEMENT</text>
+    <line x1="460" y1="318" x2="940" y2="318" stroke="#F5B818" stroke-width="4" stroke-linecap="round"/>
+    <text x="700" y="388" text-anchor="middle" fill="#6E6880" font-family="Cairo, Segoe UI, sans-serif" font-size="24" font-weight="600">تشهد منصة مسارك بأن الخريج / المطوّر</text>
+    <text x="700" y="468" text-anchor="middle" fill="#231936" font-family="Cairo, Segoe UI, sans-serif" font-size="56" font-weight="800">${escXml(req.user.name)}</text>
+    <text x="700" y="514" text-anchor="middle" fill="#6E6880" font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="26" font-weight="600">${escXml(req.user.name_en || req.user.name)}</text>
+    <text x="700" y="582" text-anchor="middle" fill="#6E6880" font-family="Cairo, Segoe UI, sans-serif" font-size="24" font-weight="600">قد أتمّ مشاريع عملية موثّقة ضمن مسار</text>
+    <rect x="340" y="612" width="720" height="84" rx="42" fill="#EFEAF7" stroke="#DDD6EB" stroke-width="2"/>
+    <text x="700" y="665" text-anchor="middle" fill="#4D2C87" font-family="Cairo, Segoe UI, sans-serif" font-size="32" font-weight="800">${escXml(track.name_ar)} · ${escXml(track.name_en)}</text>
+    <text x="700" y="742" text-anchor="middle" fill="#15803D" font-family="Cairo, Segoe UI, sans-serif" font-size="22" font-weight="700">عدد المشاريع الموثّقة: ${doneProjs} ✓</text>
+    <line x1="140" y1="784" x2="1260" y2="784" stroke="#EAE6F3" stroke-width="2"/>
+    <g transform="translate(140,806)">
+      <rect width="104" height="104" rx="14" fill="#FFFFFF" stroke="#DDD6EB" stroke-width="2"/>
+      <svg x="8" y="8" width="88" height="88" viewBox="${escXml(vb)}">${qrInner}</svg>
+    </g>
+    <text x="268" y="850" fill="#231936" font-family="Cairo, Segoe UI, sans-serif" font-size="20" font-weight="800">رمز التحقق من الشهادة</text>
+    <text x="268" y="884" fill="#4D2C87" font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="18" font-weight="700">${escXml(code)}</text>
+    <text x="1260" y="846" text-anchor="end" fill="#231936" font-family="Cairo, Segoe UI, sans-serif" font-size="24" font-weight="800">منصة مسارك — Masarak</text>
+    <text x="1260" y="884" text-anchor="end" fill="#6E6880" font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="18" font-weight="600">تاريخ الإصدار: ${escXml(issueDate)} · @${escXml(req.user.username)}</text>
+  </svg>`;
+  res.json({ svg, verify_url: verifyUrl, code, track_name_ar: track.name_ar });
+});
+
+app.post('/api/mentor', async (req, res) => {
+  const body = req.body || {};
+  const mode = body.mode === 'interview' ? 'interview' : 'readme';
+  const titleAr = String(body.title_ar || 'مشروع عملي').trim();
+  const titleEn = String(body.title_en || titleAr).trim();
+  const trackAr = String(body.track_name_ar || 'تقنية المعلومات').trim();
+  const trackEn = String(body.track_name_en || 'Information Technology').trim();
+  const stack = parseTechList(body.tech_stack);
+  const topTech = stack[0] || 'modern tooling';
+  if (mode === 'readme') {
+    const badges = (stack.length ? stack : ['IT']).slice(0, 6).map((s) => `![${s}](https://img.shields.io/badge/${encodeURIComponent(s)}-4D2C87?style=flat-square)`).join(' ');
+    const readme = `# ${titleEn} — ${titleAr}\n\n${badges}\n\n> Built on **Masarak** (${trackEn} / ${trackAr}).\n\n## Overview | نظرة عامة\n${body.raw_notes || `Recruiter-ready ${trackEn} project.`}\n\n## Tech Stack\n${(stack.length ? stack : ['Git', 'GitHub']).map((s) => `- **${s}**`).join('\n')}\n\n## Author\n- ${body.author_name || 'IT Graduate'}\n- Portfolio: ${body.portfolio_url || 'https://masarak-pro.netlify.app/'}\n`;
+    return res.json({ ok: true, provider: 'masarak-smart-mentor', mode: 'readme', readme });
+  }
+  const questions = [
+    { q_ar: `اشرح لي فكرة مشروع «${titleAr}» والمشكلة التي يحلها؟`, q_en: `Walk me through "${titleEn}".`, answer_ar: `اربط المشكلة بالحل الذي بنيته باستخدام ${topTech} ضمن مسار ${trackAr} واذكر النتيجة النهائية.`, tip_ar: 'استخدم أسلوب STAR في إجابتك.' },
+    { q_ar: `لماذا اخترت ${topTech} تحديداً؟`, q_en: `Why did you choose ${topTech}?`, answer_ar: 'قارن بين الأداء وسهولة الصيانة والبدائل المتاحة مع توضيح سبب اختيارك.', tip_ar: 'اذكر المزايا والتوازنات (trade-offs).' },
+    { q_ar: 'ما أصعب مشكلة تقنية واجهتك وكيف عالجتها؟', q_en: 'What was your hardest debugging challenge?', answer_ar: 'اذكر خللًا حقيقيًا وخطوات التشخيص والحل وكيف تحققت من نجاحه.', tip_ar: 'ركّز على منهجية التفكير.' },
+    { q_ar: 'كيف ضمنت الأمان ومعالجة الأخطاء؟', q_en: 'How did you ensure security and reliability?', answer_ar: 'وضّح التحقق من المدخلات وحماية المفاتيح ومعالجة حالات الخطأ.', tip_ar: 'اربط إجابتك بأمثلة من الكود.' },
+    { q_ar: 'لو كان لديك أسبوع إضافي، ماذا ستطور؟', q_en: 'What would you add with one more week?', answer_ar: 'اقترح اختبارات آلية ومراقبة أداء وتحسينات تجربة المستخدم.', tip_ar: 'أظهر عقليتك الهندسية.' },
+  ];
+  res.json({ ok: true, provider: 'masarak-smart-mentor', mode: 'interview', questions });
 });
 
 app.get('/api/community', async (req, res) => {

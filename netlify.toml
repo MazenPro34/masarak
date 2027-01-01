@@ -3,6 +3,10 @@
 [build]
   publish = "docs"
 
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
 [[redirects]]
   from = "/u/:username/cv"
   to = "/cv.html?u=:username"

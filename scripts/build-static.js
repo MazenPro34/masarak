@@ -220,7 +220,7 @@ function buildLocalApiScript(seedSnapshot) {
         return window.location.origin + p;
       }
     } catch (e) {}
-    return 'https://masarak-app-82kh.netlify.app/';
+    return 'https://masarak-pro.netlify.app/';
   }
   function utf8ToBase64Url(str) {
     try {
@@ -477,6 +477,77 @@ function buildLocalApiScript(seedSnapshot) {
       portfolioUrl, '', ['#Masarak', '#SoftwareEngineering', '#Portfolio'].concat(tags).join(' ')
     ].filter(function (x) { return x !== null; }).join('\\n').replace(/\\n{3,}/g, '\\n\\n');
     return { svg: svg, post_ar: post_ar, post_en: post_en, portfolio_url: portfolioUrl };
+  }
+
+  function buildCertificateSvg(user, track, doneProjs, portfolioUrl) {
+    var trackAr = (track && track.name_ar) || 'تقنية المعلومات';
+    var trackEn = (track && track.name_en) || 'Information Technology';
+    var code = 'MSR-' + new Date().getFullYear() + '-' + String((track && track.slug) || 'IT').slice(0, 2).toUpperCase() + '-' + String(user.username || 'USER').slice(0, 4).toUpperCase();
+    var qrRaw = buildQrSvg(portfolioUrl, 140, '#4D2C87');
+    var qrInner = qrRaw.replace(/^[\\s\\S]*?<svg[^>]*>/, '').replace(/<\\/svg>\\s*$/, '');
+    var vbMatch = qrRaw.match(/viewBox="([^"]+)"/);
+    var vb = vbMatch ? vbMatch[1] : '0 0 33 33';
+    var issueDate = new Date().toISOString().slice(0, 10);
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="990" viewBox="0 0 1400 990">'
+      + '<rect width="1400" height="990" fill="#4D2C87"/>'
+      + '<rect x="40" y="40" width="1320" height="910" rx="28" fill="#FFFFFF" stroke="#F5B818" stroke-width="6"/>'
+      + '<rect x="64" y="64" width="1272" height="862" rx="18" fill="none" stroke="#DDD6EB" stroke-width="2.5"/>'
+      + '<circle cx="700" cy="148" r="44" fill="#4D2C87"/>'
+      + '<path d="M678 160 L692 142 L706 152 L722 132" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<circle cx="722" cy="132" r="6" fill="#F5B818"/>'
+      + '<text x="700" y="242" text-anchor="middle" fill="#4D2C87" font-family="Cairo, Segoe UI, sans-serif" font-size="38" font-weight="800">شهادة إتمام وإنجاز عملي</text>'
+      + '<text x="700" y="286" text-anchor="middle" fill="#6E6880" font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="22" font-weight="700" letter-spacing="2">CERTIFICATE OF PRACTICAL ACHIEVEMENT</text>'
+      + '<line x1="460" y1="318" x2="940" y2="318" stroke="#F5B818" stroke-width="4" stroke-linecap="round"/>'
+      + '<text x="700" y="388" text-anchor="middle" fill="#6E6880" font-family="Cairo, Segoe UI, sans-serif" font-size="24" font-weight="600">تشهد منصة مسارك بأن الخريج / المطوّر</text>'
+      + '<text x="700" y="468" text-anchor="middle" fill="#231936" font-family="Cairo, Segoe UI, sans-serif" font-size="56" font-weight="800">' + escXml(user.name || user.username) + '</text>'
+      + '<text x="700" y="514" text-anchor="middle" fill="#6E6880" font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="26" font-weight="600">' + escXml(user.name_en || user.name || user.username) + '</text>'
+      + '<text x="700" y="582" text-anchor="middle" fill="#6E6880" font-family="Cairo, Segoe UI, sans-serif" font-size="24" font-weight="600">قد أتمّ مشاريع عملية موثّقة ضمن مسار</text>'
+      + '<rect x="340" y="612" width="720" height="84" rx="42" fill="#EFEAF7" stroke="#DDD6EB" stroke-width="2"/>'
+      + '<text x="700" y="665" text-anchor="middle" fill="#4D2C87" font-family="Cairo, Segoe UI, sans-serif" font-size="32" font-weight="800">' + escXml(trackAr + ' · ' + trackEn) + '</text>'
+      + '<text x="700" y="742" text-anchor="middle" fill="#15803D" font-family="Cairo, Segoe UI, sans-serif" font-size="22" font-weight="700">عدد المشاريع الموثّقة: ' + doneProjs + ' ✓</text>'
+      + '<line x1="140" y1="784" x2="1260" y2="784" stroke="#EAE6F3" stroke-width="2"/>'
+      + '<g transform="translate(140,806)"><rect width="104" height="104" rx="14" fill="#FFFFFF" stroke="#DDD6EB" stroke-width="2"/><svg x="8" y="8" width="88" height="88" viewBox="' + escXml(vb) + '">' + qrInner + '</svg></g>'
+      + '<text x="268" y="850" fill="#231936" font-family="Cairo, Segoe UI, sans-serif" font-size="20" font-weight="800">رمز التحقق من الشهادة</text>'
+      + '<text x="268" y="884" fill="#4D2C87" font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="18" font-weight="700">' + escXml(code) + '</text>'
+      + '<text x="1260" y="846" text-anchor="end" fill="#231936" font-family="Cairo, Segoe UI, sans-serif" font-size="24" font-weight="800">منصة مسارك — Masarak</text>'
+      + '<text x="1260" y="884" text-anchor="end" fill="#6E6880" font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="18" font-weight="600">تاريخ الإصدار: ' + escXml(issueDate) + ' · @' + escXml(user.username) + '</text>'
+      + '</svg>';
+    return { svg: svg, verify_url: portfolioUrl, code: code, track_name_ar: trackAr };
+  }
+
+  function mentorFallback(body) {
+    var mode = body.mode === 'interview' ? 'interview' : 'readme';
+    var titleAr = String(body.title_ar || 'مشروع عملي').trim();
+    var titleEn = String(body.title_en || titleAr).trim();
+    var trackAr = String(body.track_name_ar || 'تقنية المعلومات').trim();
+    var trackEn = String(body.track_name_en || 'Information Technology').trim();
+    var stack = parseTechList(body.tech_stack);
+    var tasks = Array.isArray(body.completed_tasks) ? body.completed_tasks.filter(Boolean).slice(0, 6) : [];
+    var githubUrl = String(body.github_url || '').trim();
+    var demoUrl = String(body.demo_url || '').trim();
+    var author = String(body.author_name || 'IT Graduate').trim();
+    var pUrl = String(body.portfolio_url || 'https://masarak-pro.netlify.app/').trim();
+    if (mode === 'readme') {
+      var badges = (stack.length ? stack : ['IT']).slice(0, 6).map(function (s) {
+        return '![' + s + '](https://img.shields.io/badge/' + encodeURIComponent(s) + '-4D2C87?style=flat-square)';
+      }).join(' ');
+      var features = tasks.length ? tasks.map(function (t) { return '- [x] ' + t; }).join('\\n') : '- [x] Clean architecture and modular structure\\n- [x] Input validation and error handling\\n- [x] Documentation and mobile responsiveness';
+      var readme = '# ' + titleEn + ' — ' + titleAr + '\\n\\n' + badges + '\\n\\n> Built as part of the **' + trackEn + ' (' + trackAr + ')** track on **[Masarak](https://masarak-pro.netlify.app/)**.' + '\\n\\n## Overview | نظرة عامة\\n' + (body.raw_notes || ('A practical, recruiter-ready ' + trackEn + ' project.')) + '\\n\\n' + (demoUrl ? '**Live Demo:** ' + demoUrl + '\\n' : '') + (githubUrl ? '**Repository:** ' + githubUrl + '\\n' : '') + '\\n## Key Features | أبرز المزايا\\n' + features + '\\n\\n## Tech Stack\\n' + (stack.length ? stack : ['Modern Tooling', 'Git & GitHub']).map(function (s) { return '- **' + s + '**'; }).join('\\n') + '\\n\\n## Author\\n- **' + author + '**\\n- Portfolio: [' + pUrl + '](' + pUrl + ')\\n';
+      return { ok: true, provider: 'masarak-smart-mentor', mode: 'readme', readme: readme };
+    }
+    var topTech = stack[0] || 'التقنيات الأساسية في المشروع';
+    return {
+      ok: true,
+      provider: 'masarak-smart-mentor',
+      mode: 'interview',
+      questions: [
+        { q_ar: 'اشرح لي فكرة مشروع «' + titleAr + '» والمشكلة الواقعية التي يحلها؟', q_en: 'Walk me through "' + titleEn + '" and the problem it solves.', answer_ar: 'ابدأ بالمشكلة مباشرة ثم وضّح الحل الذي بنيته باستخدام ' + topTech + ' ضمن مسار ' + trackAr + ' واختم بالنتيجة الملموسة.', tip_ar: 'استخدم أسلوب STAR: الموقف ← المهمة ← التنفيذ ← النتيجة.' },
+        { q_ar: 'لماذا اخترت استخدام ' + topTech + ' بدلاً من البدائل الأخرى؟', q_en: 'Why did you choose ' + topTech + ' over alternatives?', answer_ar: 'قارن بين الأداء وسهولة الصيانة والبدائل المتاحة مع توضيح سبب اختيارك والتوازن الهندسي.', tip_ar: 'مديرو التوظيف يقدّرون من يعرف عيوب أدواته وليس مزاياها فقط.' },
+        { q_ar: 'ما أصعب مشكلة تقنية واجهتك أثناء التنفيذ وكيف حللتها؟', q_en: 'What was the hardest technical bug you solved here?', answer_ar: 'اذكر خللًا حقيقيًا وخطوات التشخيص والاختبار التي قادتك للحل النهائي.', tip_ar: 'اذكر كيف ضمنت عدم تكرار المشكلة.' },
+        { q_ar: 'كيف ضمنت أمان البيانات ومعالجة الأخطاء في المشروع؟', q_en: 'How did you handle validation, security, and edge cases?', answer_ar: 'اشرح التحقق من مدخلات المستخدم وحماية المفاتيح ومعالجة حالات انقطاع الشبكة.', tip_ar: 'اربط إجابتك بمثال عملي من الكود.' },
+        { q_ar: 'لو أتيح لك أسبوع إضافي لتطوير المشروع، ماذا ستضيف؟', q_en: 'What would you improve with one extra week?', answer_ar: 'اذكر اختبارات آلية ومراقبة أداء وتحسين تجربة المستخدم على الهواتف.', tip_ar: 'هذا السؤال يقيس تفكيرك الهندسي وطموحك للمنتج.' }
+      ]
+    };
   }
 
   function smartPolishFallback(body) {
@@ -739,7 +810,7 @@ function buildLocalApiScript(seedSnapshot) {
     var m;
 
     if (pathname === '/api/health') {
-      return makeJsonResponse({ ok: true, service: 'masarak-static', version: '2.5.0' });
+      return makeJsonResponse({ ok: true, service: 'masarak-static', version: '3.0.0' });
     }
     if (pathname === '/api/auth/demo' && method === 'POST') {
       var du = store.users.find(function (u) { return u.username === 'mazen'; }) || store.users[0];
@@ -926,6 +997,35 @@ function buildLocalApiScript(seedSnapshot) {
     if (pathname === '/api/me/qr') {
       var purl = portfolioUrlFor(user.username);
       return makeJsonResponse({ portfolio_url: purl, svg: buildQrSvg(purl, 220, '#4D2C87') });
+    }
+    if (pathname === '/api/me/analytics' && method === 'GET') {
+      var an = { total: 0, portfolio: 0, cv: 0 };
+      if (window.MasarakCloud && window.MasarakCloud.getPortfolioAnalytics) {
+        an = await window.MasarakCloud.getPortfolioAnalytics(user.username);
+      }
+      return makeJsonResponse(an);
+    }
+    if ((m = pathname.match(/^\\/api\\/tracks\\/(\\d+)\\/certificate$/)) && method === 'GET') {
+      var ctid = Number(m[1]);
+      var cTrack = store.tracks.find(function (t) { return t.id === ctid; }) || store.tracks[0];
+      var doneP = store.user_projects.filter(function (up) { return up.user_id === user.id && up.track_id === cTrack.id && up.status === 'completed'; }).length;
+      return makeJsonResponse(buildCertificateSvg(user, cTrack, doneP, portfolioUrlFor(user.username)));
+    }
+    if (pathname === '/api/mentor' && method === 'POST') {
+      if (window.location.protocol === 'https:') {
+        try {
+          var mRes = await origFetch('/api/mentor', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          if (mRes.ok) {
+            var mJson = await mRes.json();
+            if (mJson && mJson.ok) return makeJsonResponse(mJson);
+          }
+        } catch (e) {}
+      }
+      return makeJsonResponse(mentorFallback(body));
     }
     if ((m = pathname.match(/^\\/api\\/projects\\/(\\d+)$/)) && method === 'GET') {
       var tid = Number(m[1]);
@@ -1308,6 +1408,9 @@ function buildPortfolioHtml() {
     }
     var skills=[]; var seen={};
     projects.forEach(function(p){window.MasarakStore.safeJsonParse(p.tech_stack,[]).forEach(function(s){var k=String(s).toLowerCase();if(!seen[k]){seen[k]=1;skills.push(s);}});});
+    if(window.MasarakCloud && window.MasarakCloud.recordPortfolioView && user && user.username){
+      window.MasarakCloud.recordPortfolioView(user.username, 'portfolio');
+    }
     var url=window.MasarakStore.portfolioUrlFor(user.username);
     var qr=window.MasarakStore.buildQrSvg(url,150,'#4D2C87');
     var cards=projects.map(function(p){
@@ -1424,6 +1527,9 @@ function buildCvHtml() {
     }
     var skills=[]; var seen={};
     projs.forEach(function(p){window.MasarakStore.safeJsonParse(p.tech_stack,[]).forEach(function(s){var k=String(s).toLowerCase();if(!seen[k]){seen[k]=1;skills.push(s);}});});
+    if(window.MasarakCloud && window.MasarakCloud.recordPortfolioView && user && user.username){
+      window.MasarakCloud.recordPortfolioView(user.username, 'cv');
+    }
     document.getElementById('sheet').innerHTML=
       '<div class="head"><h1 style="margin:0;font-size:25px"><span data-lang="ar">'+esc(user.name)+'</span><span data-lang="en">'+esc(user.name_en||user.name)+'</span></h1>'
       +'<div style="color:#4D2C87;font-weight:700;margin:4px 0"><span data-lang="ar">'+esc(user.headline_ar)+'</span><span data-lang="en">'+esc(user.headline_en||user.headline_ar)+'</span></div>'
@@ -1532,7 +1638,7 @@ fs.writeFileSync(path.join(docsDir, 'portfolio.html'), portfolioHtml, 'utf8');
 fs.writeFileSync(path.join(docsDir, 'cv.html'), cvHtml, 'utf8');
 
 // Relative Service Worker (v7: caches single-request HTMLs safely on r.ok only)
-fs.writeFileSync(path.join(docsDir, 'sw.js'), `const CACHE_NAME = 'masarak-pages-v7';
+fs.writeFileSync(path.join(docsDir, 'sw.js'), `const CACHE_NAME = 'masarak-pages-v8';
 const ASSETS = ['./', './index.html', './portfolio.html', './cv.html', './manifest.json'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
