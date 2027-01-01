@@ -273,8 +273,22 @@
   }
 
   // ---------- Navigation ----------
+  let _fromPopState = false;
+  function pushNavHistory(view, opts = {}) {
+    if (_fromPopState) return;
+    try {
+      const hash = view === 'workspace' && opts.templateId
+        ? `#workspace-${opts.templateId}`
+        : `#${view}`;
+      history.pushState({ view, opts }, '', hash);
+    } catch {
+      // ignore on restricted origins
+    }
+  }
+
   async function navigate(view, opts = {}) {
     state.view = view;
+    pushNavHistory(view, opts);
     updateChrome();
     const content = document.getElementById('mainContent');
     window.scrollTo({ top: 0 });
@@ -1399,6 +1413,31 @@
             </div>
           </div>
 
+          <div class="setting-row">
+            <div>
+              <strong>تذكير يومي للالتزام</strong>
+              <span>تفعيل إشعار بسيط للحفاظ على سلسلة الإنجاز اليومية.</span>
+            </div>
+            <label class="switch">
+              <input id="pfReminderToggle" type="checkbox" ${localStorage.getItem('masarak_reminder') === '1' ? 'checked' : ''} />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <strong>النسخة الاحتياطية للبيانات</strong>
+              <span>احفظ تقدمك ومشاريعك كملف JSON أو استعدها في أي وقت.</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-soft btn-sm" id="pfExportBtn">تصدير</button>
+              <label class="btn btn-soft btn-sm" style="cursor:pointer;">
+                <span>استعادة</span>
+                <input type="file" id="pfImportFile" accept="application/json,.json" style="display:none;" />
+              </label>
+            </div>
+          </div>
+
           <div style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;padding-top:4px;">
             <button type="button" class="btn btn-danger" id="pfLogoutBtn">
               ${icon('logout', 'icon icon-sm')}
@@ -1420,6 +1459,75 @@
     });
 
     document.getElementById('pfLogoutBtn').addEventListener('click', doLogout);
+
+    const remToggle = document.getElementById('pfReminderToggle');
+    if (remToggle) {
+      remToggle.addEventListener('change', async () => {
+        if (remToggle.checked) {
+          if ('Notification' in window && Notification.permission === 'default') {
+            try { await Notification.requestPermission(); } catch {}
+          }
+          localStorage.setItem('masarak_reminder', '1');
+          toast('تم تفعيل التذكير اليومي', 'success');
+        } else {
+          localStorage.setItem('masarak_reminder', '0');
+          toast('تم إيقاف التذكير اليومي');
+        }
+      });
+    }
+
+    const expBtn = document.getElementById('pfExportBtn');
+    if (expBtn) {
+      expBtn.addEventListener('click', async () => {
+        try {
+          let payload;
+          if (window.MasarakStore && localStorage.getItem('masarak_store_v2')) {
+            payload = { type: 'masarak-backup-v2', exported_at: new Date().toISOString(), store: JSON.parse(localStorage.getItem('masarak_store_v2')) };
+          } else {
+            const mp = await api('/api/my-projects');
+            payload = { type: 'masarak-user-backup-v2', exported_at: new Date().toISOString(), user: state.user, projects: mp.projects || [] };
+          }
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = `masarak-backup-${(state.user && state.user.username) || 'data'}.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          toast('تم تصدير النسخة الاحتياطية', 'success');
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      });
+    }
+
+    const impInput = document.getElementById('pfImportFile');
+    if (impInput) {
+      impInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || '{}'));
+            if (parsed.type === 'masarak-backup-v2' && parsed.store && window.MasarakStore) {
+              localStorage.setItem('masarak_store_v2', JSON.stringify(parsed.store));
+              toast('تمت استعادة البيانات — جاري التحديث...', 'success');
+              setTimeout(() => window.location.reload(), 600);
+            } else if (parsed.user && typeof parsed.user === 'object') {
+              await api('/api/me', { method: 'PUT', body: JSON.stringify(parsed.user) });
+              toast('تمت استعادة بيانات الملف الشخصي', 'success');
+              await navigate('profile');
+            } else {
+              throw new Error('ملف النسخة الاحتياطية غير صالح');
+            }
+          } catch (err) {
+            toast(err.message || 'تعذرت قراءة الملف', 'error');
+          }
+        };
+        reader.readAsText(file);
+      });
+    }
 
     document.getElementById('profileForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1798,6 +1906,29 @@
     } catch {
       // ignore on boot
     }
+
+    // Smooth Android Hardware Back Button & Browser History Support
+    window.addEventListener('popstate', async () => {
+      const openModalIds = ['shareModal', 'qrModal', 'customProjectModal', 'infoModal'];
+      for (const mid of openModalIds) {
+        const el = document.getElementById(mid);
+        if (el && !el.classList.contains('hidden')) {
+          el.classList.add('hidden');
+          return;
+        }
+      }
+      if (!state.user) return;
+      _fromPopState = true;
+      try {
+        if (state.view === 'workspace') {
+          await navigate('tracks');
+        } else if (state.view !== 'dashboard') {
+          await navigate('dashboard');
+        }
+      } finally {
+        _fromPopState = false;
+      }
+    });
 
     try {
       const me = await api('/api/me');

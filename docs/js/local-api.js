@@ -76,8 +76,70 @@
     } catch (e) {}
     return 'https://mazenpro34.github.io/masarak/';
   }
+  function utf8ToBase64Url(str) {
+    try {
+      var bytes = new TextEncoder().encode(str);
+      var bin = '';
+      for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    } catch (e) { return ''; }
+  }
+  function base64UrlToUtf8(b64u) {
+    try {
+      var b64 = String(b64u || '').replace(/-/g, '+').replace(/_/g, '/');
+      while (b64.length % 4) b64 += '=';
+      var bin = atob(b64);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder().decode(bytes);
+    } catch (e) { return ''; }
+  }
+  function encodePortfolioSnapshot(store, username) {
+    try {
+      var user = store.users.find(function (u) { return u.username.toLowerCase() === String(username || '').toLowerCase(); });
+      if (!user) return '';
+      var track = store.tracks.find(function (t) { return t.id === user.active_track_id; }) || store.tracks[0];
+      var projs = store.user_projects.filter(function (up) { return up.user_id === user.id && up.is_public && up.status === 'completed'; }).map(function (p) {
+        var tr = store.tracks.find(function (t) { return t.id === p.track_id; }) || {};
+        return {
+          t_ar: p.custom_title_ar, t_en: p.custom_title_en,
+          tr_ar: tr.name_ar || '', tr_en: tr.name_en || '',
+          cs_ar: String(p.case_study_ar || p.raw_notes || '').slice(0, 420),
+          cs_en: String(p.case_study_en || '').slice(0, 420),
+          st: safeJsonParse(p.tech_stack, []).slice(0, 6),
+          b_ar: safeJsonParse(p.cv_bullets_ar, []).slice(0, 3),
+          b_en: safeJsonParse(p.cv_bullets_en, []).slice(0, 3),
+          gh: p.github_url || '', dm: p.demo_url || '',
+        };
+      });
+      var snap = {
+        u: { n: user.name, ne: user.name_en, un: user.username, em: user.email, ha: user.headline_ar, he: user.headline_en, ba: user.bio_ar, be: user.bio_en, gh: user.github_url, li: user.linkedin_url, ta: track ? track.name_ar : '', te: track ? track.name_en : '' },
+        p: projs,
+      };
+      var enc = utf8ToBase64Url(JSON.stringify(snap));
+      return enc && enc.length <= 12000 ? enc : '';
+    } catch (e) { return ''; }
+  }
+  function decodePortfolioHash() {
+    try {
+      var h = window.location.hash || '';
+      if (h.indexOf('#p=') !== 0) return null;
+      var raw = base64UrlToUtf8(h.slice(3));
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      return parsed && parsed.u ? parsed : null;
+    } catch (e) { return null; }
+  }
   function portfolioUrlFor(username) {
-    return publicBaseUrl() + 'portfolio.html?u=' + encodeURIComponent(username || 'mazen');
+    var base = publicBaseUrl() + 'portfolio.html?u=' + encodeURIComponent(username || 'mazen');
+    try {
+      if (username && username.toLowerCase() !== 'mazen') {
+        var st = loadStore();
+        var enc = encodePortfolioSnapshot(st, username);
+        if (enc) return base + '#p=' + enc;
+      }
+    } catch (e) {}
+    return base;
   }
   function stripUser(u) {
     if (!u) return null;
@@ -690,5 +752,5 @@
     return makeJsonResponse({ error: 'الرابط غير متاح' }, 404);
   };
 
-  window.MasarakStore = { loadStore: loadStore, safeJsonParse: safeJsonParse, portfolioUrlFor: portfolioUrlFor, buildQrSvg: buildQrSvg };
+  window.MasarakStore = { loadStore: loadStore, safeJsonParse: safeJsonParse, portfolioUrlFor: portfolioUrlFor, buildQrSvg: buildQrSvg, decodePortfolioHash: decodePortfolioHash, encodePortfolioSnapshot: encodePortfolioSnapshot };
 })();

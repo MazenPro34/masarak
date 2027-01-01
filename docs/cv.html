@@ -33,11 +33,21 @@
   (function(){
     var esc=function(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');};
     var store=window.MasarakStore.loadStore();
-    var uname=(new URLSearchParams(window.location.search).get('u')||'mazen').toLowerCase();
-    var user=store.users.find(function(u){return u.username.toLowerCase()===uname;})||store.users[0];
-    document.getElementById('backBtn').href='./portfolio.html?u='+encodeURIComponent(user.username);
-    var track=store.tracks.find(function(t){return t.id===user.active_track_id;})||store.tracks[0];
-    var projs=store.user_projects.filter(function(up){return up.user_id===user.id&&up.is_public&&up.status==='completed';});
+    var snap=window.MasarakStore.decodePortfolioHash();
+    var user, track, projs;
+    if(snap){
+      var su=snap.u;
+      user={id:-1,name:su.n,name_en:su.ne||su.n,username:su.un||'user',email:su.em||'',headline_ar:su.ha||'',headline_en:su.he||su.ha||'',bio_ar:su.ba||'',bio_en:su.be||su.ba||'',github_url:su.gh||'',linkedin_url:su.li||''};
+      track={name_ar:su.ta||'',name_en:su.te||''};
+      projs=(snap.p||[]).map(function(x){return {custom_title_ar:x.t_ar,custom_title_en:x.t_en,tech_stack:x.st||[],cv_bullets_ar:x.b_ar||[],cv_bullets_en:x.b_en||[]};});
+      document.getElementById('backBtn').href='./portfolio.html'+window.location.hash;
+    } else {
+      var uname=(new URLSearchParams(window.location.search).get('u')||'mazen').toLowerCase();
+      user=store.users.find(function(u){return u.username.toLowerCase()===uname;})||store.users[0];
+      document.getElementById('backBtn').href='./portfolio.html?u='+encodeURIComponent(user.username);
+      track=store.tracks.find(function(t){return t.id===user.active_track_id;})||store.tracks[0];
+      projs=store.user_projects.filter(function(up){return up.user_id===user.id&&up.is_public&&up.status==='completed';});
+    }
     var skills=[]; var seen={};
     projs.forEach(function(p){window.MasarakStore.safeJsonParse(p.tech_stack,[]).forEach(function(s){var k=String(s).toLowerCase();if(!seen[k]){seen[k]=1;skills.push(s);}});});
     document.getElementById('sheet').innerHTML=
