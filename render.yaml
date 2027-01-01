@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: masarak-app
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3456
+      - key: DATA_DIR
+        value: /tmp/masarak-data
+      - key: GEMINI_API_KEY
+        sync: false

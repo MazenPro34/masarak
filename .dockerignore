@@ -1,0 +1,9 @@
+.runtime
+node_modules
+data
+public/uploads/*
+.git
+.github
+*.bat
+*.log
+DEPLOY-GUIDE.md
