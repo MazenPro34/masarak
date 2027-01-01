@@ -293,7 +293,83 @@ function buildTracksResponse(userId) {
 // =====================================
 
 app.get('/api/health', (req, res) => {
-  res.json({ ok: true, service: 'masarak', version: '1.0.0', time: new Date().toISOString() });
+  res.json({ ok: true, service: 'masarak', version: '2.4.0', time: new Date().toISOString() });
+});
+
+app.get('/api/community', async (req, res) => {
+  const sbUrl = String(getSetting('supabase_url') || '').trim().replace(/\/+$/, '');
+  const sbKey = String(getSetting('supabase_anon_key') || '').trim();
+  if (!sbUrl || !sbKey) return res.json({ members: [] });
+  try {
+    const hdrs = { apikey: sbKey, 'Content-Type': 'application/json' };
+    if (sbKey.startsWith('eyJ')) hdrs.Authorization = `Bearer ${sbKey}`;
+    const [pRes, projRes] = await Promise.all([
+      fetch(`${sbUrl}/rest/v1/profiles?select=id,username,name,name_en,headline_ar,active_track_slug,streak_count&order=updated_at.desc&limit=6`, { headers: hdrs }),
+      fetch(`${sbUrl}/rest/v1/public_projects?select=user_id&is_public=eq.true&status=eq.completed`, { headers: hdrs }),
+    ]);
+    const profiles = pRes.ok ? await pRes.json() : [];
+    const projRows = projRes.ok ? await projRes.json() : [];
+    const counts = {};
+    if (Array.isArray(projRows)) {
+      for (const r of projRows) if (r && r.user_id) counts[r.user_id] = (counts[r.user_id] || 0) + 1;
+    }
+    const tracks = db.prepare('SELECT slug, name_ar FROM tracks').all();
+    const tMap = Object.fromEntries(tracks.map((t) => [t.slug, t.name_ar]));
+    const members = (Array.isArray(profiles) ? profiles : []).map((p) => ({
+      username: p.username,
+      name: p.name,
+      name_en: p.name_en || p.name,
+      headline_ar: p.headline_ar || '',
+      active_track_slug: p.active_track_slug || 'ai-engineering',
+      track_name_ar: tMap[p.active_track_slug] || 'تقنية المعلومات',
+      streak_count: p.streak_count || 0,
+      completed_projects: counts[p.id] || 0,
+    }));
+    res.json({ members });
+  } catch {
+    res.json({ members: [] });
+  }
+});
+
+app.get('/api/cloud/status', requireAuth, (req, res) => {
+  const sbUrl = String(getSetting('supabase_url') || '').trim();
+  const sbKey = String(getSetting('supabase_anon_key') || '').trim();
+  res.json({
+    enabled: Boolean(sbUrl && sbKey),
+    is_demo: req.user.username === 'mazen',
+    connected: Boolean(sbUrl && sbKey && req.user.username !== 'mazen'),
+    email: req.user.email,
+  });
+});
+
+app.post('/api/cloud/sync', requireAuth, (req, res) => {
+  if (req.user.username === 'mazen') {
+    return res.status(400).json({ ok: false, message_ar: 'الحساب التجريبي للعرض المحلي فقط — أنشئ حسابك الشخصي لتفعيل المزامنة السحابية.' });
+  }
+  return res.json({ ok: true, connected: true, message_ar: 'تم حفظ بياناتك في الخادم المحلي المتصل بـ Supabase.' });
+});
+
+app.post('/api/cloud/resend', requireAuth, async (req, res) => {
+  const sbUrl = String(getSetting('supabase_url') || '').trim().replace(/\/+$/, '');
+  const sbKey = String(getSetting('supabase_anon_key') || '').trim();
+  if (!sbUrl || !sbKey) {
+    return res.status(400).json({ ok: false, message_ar: 'الربط السحابي غير مفعّل.' });
+  }
+  try {
+    const r = await fetch(`${sbUrl}/auth/v1/resend`, {
+      method: 'POST',
+      headers: { apikey: sbKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'signup', email: req.user.email }),
+    });
+    res.status(r.ok ? 200 : 400).json({
+      ok: r.ok,
+      message_ar: r.ok
+        ? 'تم إرسال رسالة تأكيد البريد الإلكتروني بنجاح — راجع صندوق الوارد.'
+        : 'تعذر إعادة الإرسال حالياً — حاول بعد دقيقة.',
+    });
+  } catch {
+    res.status(500).json({ ok: false, message_ar: 'تعذر الاتصال بالسحابة حالياً.' });
+  }
 });
 
 app.post('/api/auth/register', (req, res) => {

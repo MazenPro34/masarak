@@ -1,18 +1,19 @@
-# مسارك — Masarak v2.1
+# مسارك — Masarak v2.4
 
-منصة وتطبيق أندرويد وويب تقدمي (**PWA**) يساعد طلاب وخريجي تقنية المعلومات على تجاوز التشتت وبناء معرض أعمال احترافي موثّق عبر مشاريع عملية متدرجة.
+منصة وتطبيق أندرويد وويب تقدمي (**PWA**) يساعد طلاب وخريجي تقنية المعلومات على تجاوز التشتت وبناء معرض أعمال احترافي موثّق عبر مشاريع عملية متدرجة، متصل بقاعدة بيانات سحابية حقيقية على **Supabase PostgreSQL + RLS**.
 
 ## الروابط المباشرة
 - **التطبيق الدائم على الويب (24/7):** [https://mazenpro34.github.io/masarak/](https://mazenpro34.github.io/masarak/)
-- **تحميل تطبيق الأندرويد المباشر (APK):** [https://github.com/MazenPro34/masarak/releases/latest/download/masarak-android.apk](https://github.com/MazenPro34/masarak/releases/latest/download/masarak-android.apk)
+- **تحميل تطبيق الأندرويد المباشر (APK v2.4.0):** [https://github.com/MazenPro34/masarak/releases/latest/download/masarak-android.apk](https://github.com/MazenPro34/masarak/releases/latest/download/masarak-android.apk)
 - **معرض الأعمال النموذجي:** [https://mazenpro34.github.io/masarak/portfolio.html](https://mazenpro34.github.io/masarak/portfolio.html)
 - **السيرة الذاتية (`ATS CV`):** [https://mazenpro34.github.io/masarak/cv.html](https://mazenpro34.github.io/masarak/cv.html)
 
-## النشر السحابي الاختياري (Backend API)
-
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/MazenPro34/masarak)
-
 ---
+
+## البنية السحابية (Supabase Cloud Sync)
+- **قاعدة البيانات:** Supabase PostgreSQL مع 3 جداول (`profiles`, `public_projects`, `task_progress`) — راجع [SUPABASE-SETUP.sql](SUPABASE-SETUP.sql).
+- **الأمان:** سياسات **Row Level Security (RLS)** وصلاحيات دقيقة تمنع التعديل غير المصرح به وتعرض فقط المشاريع المكتملة والعامة.
+- **المزامنة:** مزامنة ثنائية الاتجاه بين الأجهزة مع زر **`مزامنة الآن`** وتجديد تلقائي للجلسات (`refresh_token`) وإعادة إرسال رابط تأكيد البريد.
 
 ## المسارات الأربعة المتاحة (12 مشروعاً عملياً)
 1. **الذكاء الاصطناعي (AI Engineering)** — 3 مشاريع متدرجة
@@ -22,12 +23,13 @@
 
 ## أبرز المميزات
 - **واجهة جوال حديثة (Dual Mode):** هوية أرجوانية ملكية (`#4D2C87`) ولافندر (`#EFEAF7`) وذهبي (`#F5B818`) مع دعم الوضعين الفاتح والداكن.
-- **مساحة تنفيذ ذكية:** قائمة مهام تفاعلية محفوظة لحظياً في `SQLite` مع عدّاد استمرارية (`Streak`) وبطاقة «خطوتك القادمة».
+- **معارض الخريجين المنشورة (Community Showcase):** اكتشاف المعارض العامة الموثقة سحابياً من داخل الصفحة الرئيسية.
+- **مساحة تنفيذ ذكية:** قائمة مهام تفاعلية محفوظة سحابياً ومحلياً مع عدّاد استمرارية (`Streak`) وبطاقة «خطوتك القادمة».
 - **فاحص جاهزية GitHub للتوظيف:** يفحص المستودع مباشرةً من GitHub API ويعطي تقييماً من 100% مع كشف اللغات والتوصيات.
 - **صياغة ذكية ثنائية اللغة (AR / EN):** توليد دراسة حالة ونقاط سيرة ذاتية (يدعم المحرك المدمج أو مفتاح `GEMINI_API_KEY` من لوحة الإدارة).
 - **بطاقة إنجاز LinkedIn (PNG + منشور جاهز):** صورة `1200×630` مع `QR Code` مدمج ومنشور عربي وإنجليزي جاهز للنسخ.
-- **معرض أعمال عام (`/@username`) وسيرة ذاتية (`/@username/cv`):** تصدير PDF مباشر وتبديل فوري بين العربية والإنجليزية.
-- **تطبيق أندرويد (`.apk`):** سير عمل جاهز عبر GitHub Actions في `.github/workflows/build-android-apk.yml` (راجع [DEPLOY-GUIDE.md](DEPLOY-GUIDE.md)).
+- **معرض أعمال عام (`portfolio.html?u=username`) وسيرة ذاتية (`cv.html?u=username`):** تصدير PDF مباشر وتبديل فوري بين العربية والإنجليزية وشارة «موثّق سحابياً ✓».
+- **تطبيق أندرويد (`.apk`):** يُبنى ويُنشر تلقائياً عبر GitHub Actions في `.github/workflows/build-android-apk.yml`.
 
 ## التشغيل المحلي
 ```bash

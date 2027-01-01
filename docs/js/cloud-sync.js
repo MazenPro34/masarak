@@ -1,4 +1,4 @@
-/* Masarak v2.3 — Zero-Dependency Supabase Cloud Sync Engine */
+/* Masarak v2.4 — Zero-Dependency Supabase Cloud Sync Engine */
 (function (global) {
   'use strict';
 
@@ -141,7 +141,7 @@
     var cfg = getConfig();
     if (!cfg.url || !cfg.anonKey) return { ok: false, session: null, needs_confirmation: false, error_ar: 'السحابة غير مفعّلة.' };
     try {
-      var res = await fetch(cfg.url + '/auth/v1/signup', {
+      var res = await fetch(cfg.url + '/auth/v1/signup?redirect_to=' + encodeURIComponent('https://mazenpro34.github.io/masarak/'), {
         method: 'POST',
         headers: restHeaders(cfg),
         body: JSON.stringify({ email: email, password: password }),
@@ -190,6 +190,66 @@
 
   function signOut() {
     saveCloudSession(null);
+  }
+
+  async function resendConfirmation(email) {
+    var cfg = getConfig();
+    if (!cfg.url || !cfg.anonKey || !email) {
+      return { ok: false, message_ar: 'تعذر إعادة الإرسال — تحقق من البريد الإلكتروني.' };
+    }
+    try {
+      var res = await fetch(cfg.url + '/auth/v1/resend', {
+        method: 'POST',
+        headers: restHeaders(cfg),
+        body: JSON.stringify({ type: 'signup', email: String(email).trim().toLowerCase() }),
+      });
+      return {
+        ok: res.ok,
+        message_ar: res.ok
+          ? 'تم إرسال رسالة تأكيد البريد الإلكتروني بنجاح — راجع صندوق الوارد أو الرسائل غير المرغوب فيها.'
+          : 'تعذر إعادة الإرسال حالياً — حاول بعد دقيقة.',
+      };
+    } catch (e) {
+      return { ok: false, message_ar: 'تعذر الاتصال بالسحابة حالياً.' };
+    }
+  }
+
+  async function fetchCommunityShowcase(limit) {
+    var cfg = getConfig();
+    if (!cfg.url || !cfg.anonKey) return [];
+    var max = Number(limit) > 0 ? Number(limit) : 6;
+    try {
+      var hdrs = restHeaders(cfg);
+      var results = await Promise.all([
+        fetch(
+          cfg.url + '/rest/v1/profiles?select=id,username,name,name_en,headline_ar,active_track_slug,streak_count&order=updated_at.desc&limit=' + max,
+          { headers: hdrs }
+        ).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }),
+        fetch(
+          cfg.url + '/rest/v1/public_projects?select=user_id&is_public=eq.true&status=eq.completed',
+          { headers: hdrs }
+        ).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }),
+      ]);
+      var profiles = Array.isArray(results[0]) ? results[0] : [];
+      var projRows = Array.isArray(results[1]) ? results[1] : [];
+      var counts = {};
+      projRows.forEach(function (row) {
+        if (row && row.user_id) counts[row.user_id] = (counts[row.user_id] || 0) + 1;
+      });
+      return profiles.map(function (p) {
+        return {
+          username: p.username,
+          name: p.name,
+          name_en: p.name_en || p.name,
+          headline_ar: p.headline_ar || '',
+          active_track_slug: p.active_track_slug || 'ai-engineering',
+          streak_count: p.streak_count || 0,
+          completed_projects: counts[p.id] || 0,
+        };
+      });
+    } catch (e) {
+      return [];
+    }
   }
 
   async function pullUserData() {
@@ -343,6 +403,8 @@
     signUp: signUp,
     signIn: signIn,
     signOut: signOut,
+    resendConfirmation: resendConfirmation,
+    fetchCommunityShowcase: fetchCommunityShowcase,
     pullUserData: pullUserData,
     syncProfile: syncProfile,
     syncProject: syncProject,

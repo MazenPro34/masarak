@@ -698,6 +698,30 @@ function buildLocalApiScript(seedSnapshot) {
     return user;
   }
 
+  async function pushAllLocalToCloud(store, user) {
+    if (!window.MasarakCloud || !window.MasarakCloud.isEnabled()) {
+      return { profile_ok: false, synced_projects: 0, synced_tasks: 0 };
+    }
+    var trObj = store.tracks.find(function (t) { return t.id === user.active_track_id; });
+    var profileOk = await window.MasarakCloud.syncProfile(user, trObj ? trObj.slug : 'ai-engineering');
+    var syncedProjects = 0;
+    var myProjs = store.user_projects.filter(function (p) { return p.user_id === user.id; });
+    for (var i = 0; i < myProjs.length; i++) {
+      var p = myProjs[i];
+      var pTr = store.tracks.find(function (t) { return t.id === p.track_id; });
+      var okP = await window.MasarakCloud.syncProject(formatUp(p), pTr ? pTr.slug : 'ai-engineering', localKeyFor(p));
+      if (okP) syncedProjects++;
+    }
+    var syncedTasks = 0;
+    var myTasks = store.user_task_progress.filter(function (t) { return t.user_id === user.id; });
+    for (var j = 0; j < myTasks.length; j++) {
+      var tk = myTasks[j];
+      var okT = await window.MasarakCloud.syncTask('task:' + tk.project_task_id, Boolean(tk.is_done));
+      if (okT) syncedTasks++;
+    }
+    return { profile_ok: profileOk, synced_projects: syncedProjects, synced_tasks: syncedTasks };
+  }
+
   window.fetch = async function (input, options) {
     var urlStr = typeof input === 'string' ? input : (input && input.url) || '';
     if (urlStr.indexOf('/api/') !== 0) {
@@ -715,7 +739,7 @@ function buildLocalApiScript(seedSnapshot) {
     var m;
 
     if (pathname === '/api/health') {
-      return makeJsonResponse({ ok: true, service: 'masarak-static', version: '2.3.0' });
+      return makeJsonResponse({ ok: true, service: 'masarak-static', version: '2.4.0' });
     }
     if (pathname === '/api/auth/demo' && method === 'POST') {
       var du = store.users.find(function (u) { return u.username === 'mazen'; }) || store.users[0];
@@ -732,10 +756,16 @@ function buildLocalApiScript(seedSnapshot) {
         if (lu.username !== 'mazen' && window.MasarakCloud && window.MasarakCloud.isEnabled()) {
           window.MasarakCloud.signIn(lu.email, pwd).then(function (cRes) {
             if (cRes && cRes.ok) {
-              var trObjL = store.tracks.find(function (t) { return t.id === lu.active_track_id; });
               return window.MasarakCloud.pullUserData().then(function (cd) {
-                if (cd && cd.profile) mergeCloudIntoStore(store, lu.email, pwd, cd);
-                else return window.MasarakCloud.syncProfile(lu, trObjL ? trObjL.slug : 'ai-engineering');
+                if (cd && cd.profile) {
+                  mergeCloudIntoStore(store, lu.email, pwd, cd);
+                  var localCount = store.user_projects.filter(function (p) { return p.user_id === lu.id; }).length;
+                  if (localCount > (cd.projects ? cd.projects.length : 0)) {
+                    return pushAllLocalToCloud(store, lu);
+                  }
+                } else {
+                  return pushAllLocalToCloud(store, lu);
+                }
               });
             }
           }).catch(function () {});
@@ -808,9 +838,69 @@ function buildLocalApiScript(seedSnapshot) {
       var tu = getSessionUser(store, headers);
       return makeJsonResponse({ tracks: buildTracksResponse(store, tu ? tu.id : null) });
     }
+    if (pathname === '/api/community' && method === 'GET') {
+      var members = [];
+      if (window.MasarakCloud && window.MasarakCloud.isEnabled() && window.MasarakCloud.fetchCommunityShowcase) {
+        var rawMembers = await window.MasarakCloud.fetchCommunityShowcase(6);
+        members = rawMembers.map(function (mem) {
+          var trM = store.tracks.find(function (t) { return t.slug === mem.active_track_slug; });
+          return Object.assign({}, mem, { track_name_ar: trM ? trM.name_ar : 'تقنية المعلومات' });
+        });
+      }
+      return makeJsonResponse({ members: members });
+    }
 
     var user = getSessionUser(store, headers);
     if (!user) return makeJsonResponse({ error: 'يرجى تسجيل الدخول أولاً' }, 401);
+
+    if (pathname === '/api/cloud/status' && method === 'GET') {
+      var cEnabled = Boolean(window.MasarakCloud && window.MasarakCloud.isEnabled());
+      var cSess = (window.MasarakCloud && window.MasarakCloud.getCloudSession()) || null;
+      return makeJsonResponse({
+        enabled: cEnabled,
+        is_demo: user.username === 'mazen',
+        connected: Boolean(cSess && cSess.access_token),
+        email: user.email,
+      });
+    }
+    if (pathname === '/api/cloud/sync' && method === 'POST') {
+      if (user.username === 'mazen') {
+        return makeJsonResponse({ ok: false, message_ar: 'الحساب التجريبي للعرض المحلي فقط — أنشئ حسابك الشخصي لتفعيل المزامنة السحابية.' }, 400);
+      }
+      if (!window.MasarakCloud || !window.MasarakCloud.isEnabled()) {
+        return makeJsonResponse({ ok: false, message_ar: 'الربط السحابي غير مفعّل.' }, 400);
+      }
+      var syncSess = await window.MasarakCloud.ensureValidSession();
+      if (!syncSess) {
+        var sIn = await window.MasarakCloud.signIn(user.email, user.password);
+        if (!sIn || !sIn.ok) {
+          return makeJsonResponse({
+            ok: false,
+            needs_confirmation: Boolean(sIn && sIn.error_ar && sIn.error_ar.indexOf('تأكيد') !== -1),
+            message_ar: (sIn && sIn.error_ar) || 'يرجى تأكيد بريدك الإلكتروني أولاً لتفعيل المزامنة السحابية.',
+          }, 401);
+        }
+      }
+      var pushed = await pushAllLocalToCloud(store, user);
+      var pulledAfter = await window.MasarakCloud.pullUserData();
+      if (pulledAfter && pulledAfter.profile) {
+        mergeCloudIntoStore(store, user.email, user.password, pulledAfter);
+      }
+      return makeJsonResponse({
+        ok: true,
+        connected: true,
+        synced_projects: pushed.synced_projects,
+        synced_tasks: pushed.synced_tasks,
+        message_ar: 'تمت مزامنة ملفك و' + pushed.synced_projects + ' مشاريع و' + pushed.synced_tasks + ' مهام مع السحابة بنجاح ✓',
+      });
+    }
+    if (pathname === '/api/cloud/resend' && method === 'POST') {
+      if (!window.MasarakCloud || !window.MasarakCloud.resendConfirmation) {
+        return makeJsonResponse({ ok: false, message_ar: 'وحدة الربط السحابي غير متاحة.' }, 500);
+      }
+      var rRes = await window.MasarakCloud.resendConfirmation(user.email);
+      return makeJsonResponse(rRes, rRes.ok ? 200 : 400);
+    }
 
     if (pathname === '/api/me' && method === 'GET') {
       return makeJsonResponse({ user: stripUser(user), stats: getUserStats(store, user), portfolio_url: portfolioUrlFor(user.username) });
@@ -1181,8 +1271,9 @@ function buildPortfolioHtml() {
     if(!snap && window.MasarakCloud && window.MasarakCloud.isEnabled()){
       cloudData=await window.MasarakCloud.fetchPublicPortfolio(uname);
     }
-    var user, track, projects;
+    var user, track, projects, isCloudVerified = false;
     if(cloudData && cloudData.profile){
+      isCloudVerified = true;
       var cp=cloudData.profile;
       user={id:-2,name:cp.name,name_en:cp.name_en||cp.name,username:cp.username,email:'',headline_ar:cp.headline_ar||'',headline_en:cp.headline_en||cp.headline_ar||'',bio_ar:cp.bio_ar||'',bio_en:cp.bio_en||cp.bio_ar||'',github_url:cp.github_url||'',linkedin_url:cp.linkedin_url||''};
       track=store.tracks.find(function(t){return t.slug===cp.active_track_slug;})||{name_ar:'',name_en:''};
@@ -1198,9 +1289,19 @@ function buildPortfolioHtml() {
       projects=(snap.p||[]).map(function(x){return {custom_title_ar:x.t_ar,custom_title_en:x.t_en,track_name_ar:x.tr_ar,track_name_en:x.tr_en,case_study_ar:x.cs_ar,case_study_en:x.cs_en,tech_stack:x.st||[],cv_bullets_ar:x.b_ar||[],cv_bullets_en:x.b_en||[],github_url:x.gh||'',demo_url:x.dm||'',cover_image:''};});
       document.getElementById('cvLink').href='./cv.html'+window.location.hash;
     } else {
-      var params=new URLSearchParams(window.location.search);
-      var uname=(params.get('u')||'mazen').toLowerCase();
-      user=store.users.find(function(u){return u.username.toLowerCase()===uname;})||store.users[0];
+      var localUser = store.users.find(function(u){return u.username.toLowerCase()===uname;});
+      if(!localUser && uname !== 'mazen'){
+        document.getElementById('root').innerHTML=
+          '<div class="card" style="text-align:center;padding:42px 24px">'
+          +'<div style="width:58px;height:58px;border-radius:18px;background:var(--lavender);color:var(--brand);display:grid;place-items:center;font-size:22px;font-weight:800;margin:0 auto 14px">@</div>'
+          +'<h2 style="margin:0 0 8px"><span data-lang="ar">هذا المعرض غير منشور بعد</span><span data-lang="en">Portfolio not published yet</span></h2>'
+          +'<p style="color:var(--ink-2);max-width:460px;margin:0 auto 20px"><span data-lang="ar">لم يقم صاحب الحساب <strong>@'+esc(uname)+'</strong> بتفعيل المزامنة السحابية أو نشر معرض أعماله بعد.</span><span data-lang="en">The owner of <strong>@'+esc(uname)+'</strong> has not synced or published their portfolio yet.</span></p>'
+          +'<a href="./index.html" class="btn btn-primary"><span data-lang="ar">العودة إلى مسارك</span><span data-lang="en">Open Masarak</span></a></div>';
+        document.getElementById('langBtn').onclick=function(){var h=document.documentElement;var n=h.getAttribute('lang')==='ar'?'en':'ar';h.setAttribute('lang',n);h.setAttribute('dir',n==='ar'?'rtl':'ltr');};
+        document.getElementById('themeBtn').onclick=function(){var h=document.documentElement;h.setAttribute('data-theme',h.getAttribute('data-theme')==='dark'?'light':'dark');};
+        return;
+      }
+      user=localUser||store.users[0];
       track=store.tracks.find(function(t){return t.id===user.active_track_id;})||store.tracks[0];
       document.getElementById('cvLink').href='./cv.html?u='+encodeURIComponent(user.username);
       projects=store.user_projects.filter(function(up){return up.user_id===user.id&&up.is_public&&up.status==='completed';});
@@ -1233,7 +1334,7 @@ function buildPortfolioHtml() {
       '<div class="grid"><div class="card"><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">'
       +'<div class="avatar">'+esc((user.name||user.username).slice(0,1))+'</div>'
       +'<div><h1 style="margin:0;font-size:24px"><span data-lang="ar">'+esc(user.name)+'</span><span data-lang="en">'+esc(user.name_en||user.name)+'</span></h1>'
-      +'<span style="font-size:13px;color:var(--muted);direction:ltr;display:inline-block">@'+esc(user.username)+'</span></div></div>'
+      +'<span style="font-size:13px;color:var(--muted);direction:ltr;display:inline-block">@'+esc(user.username)+'</span>'+(isCloudVerified?'<span class="ok-tag" style="margin-inline-start:8px;"><span data-lang="ar">موثّق سحابياً ✓</span><span data-lang="en">Cloud Verified ✓</span></span>':'')+'</div></div>'
       +'<p style="color:var(--brand);font-weight:700;margin:10px 0 4px"><span data-lang="ar">'+esc(user.headline_ar)+'</span><span data-lang="en">'+esc(user.headline_en||user.headline_ar)+'</span></p>'
       +'<p style="color:var(--ink-2);margin:0"><span data-lang="ar">'+esc(user.bio_ar)+'</span><span data-lang="en">'+esc(user.bio_en||user.bio_ar)+'</span></p>'
       +'<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);font-size:13px;color:var(--ink-2)"><strong>'+projects.length+'</strong> <span data-lang="ar">مشاريع مُنجزة</span><span data-lang="en">verified projects</span> · <span data-lang="ar">'+esc(track?track.name_ar:'')+'</span><span data-lang="en">'+esc(track?track.name_en:'')+'</span></div>'
@@ -1306,8 +1407,17 @@ function buildCvHtml() {
       projs=(snap.p||[]).map(function(x){return {custom_title_ar:x.t_ar,custom_title_en:x.t_en,tech_stack:x.st||[],cv_bullets_ar:x.b_ar||[],cv_bullets_en:x.b_en||[]};});
       document.getElementById('backBtn').href='./portfolio.html'+window.location.hash;
     } else {
-      var uname=(new URLSearchParams(window.location.search).get('u')||'mazen').toLowerCase();
-      user=store.users.find(function(u){return u.username.toLowerCase()===uname;})||store.users[0];
+      var localCvUser=store.users.find(function(u){return u.username.toLowerCase()===uname;});
+      if(!localCvUser && uname !== 'mazen'){
+        document.getElementById('sheet').innerHTML=
+          '<div style="text-align:center;padding:36px 16px">'
+          +'<h2 style="border:none;font-size:20px;margin:0 0 8px"><span data-lang="ar">السيرة الذاتية غير منشورة بعد</span><span data-lang="en">Resume not published yet</span></h2>'
+          +'<p style="color:#52525B;margin:0 0 18px"><span data-lang="ar">لم يقم صاحب الحساب <strong>@'+esc(uname)+'</strong> بنشر سيرته الذاتية على السحابة بعد.</span><span data-lang="en">The owner of <strong>@'+esc(uname)+'</strong> has not published their cloud resume yet.</span></p>'
+          +'<a href="./index.html" class="btn btn-p"><span data-lang="ar">العودة إلى مسارك</span><span data-lang="en">Open Masarak</span></a></div>';
+        document.getElementById('langBtn').onclick=function(){var h=document.documentElement;var n=h.getAttribute('lang')==='ar'?'en':'ar';h.setAttribute('lang',n);h.setAttribute('dir',n==='ar'?'rtl':'ltr');};
+        return;
+      }
+      user=localCvUser||store.users[0];
       document.getElementById('backBtn').href='./portfolio.html?u='+encodeURIComponent(user.username);
       track=store.tracks.find(function(t){return t.id===user.active_track_id;})||store.tracks[0];
       projs=store.user_projects.filter(function(up){return up.user_id===user.id&&up.is_public&&up.status==='completed';});
@@ -1378,6 +1488,7 @@ appJs = appJs
   .replaceAll('href="/@${esc(state.user.username)}/cv"', 'href="./cv.html?u=${esc(state.user.username)}"')
   .replaceAll('href="/@${esc(state.user.username)}"', 'href="./portfolio.html?u=${esc(state.user.username)}"')
   .replaceAll('href="/@${esc(u.username)}"', 'href="./portfolio.html?u=${esc(u.username)}"')
+  .replaceAll('href="/@${esc(m.username)}"', 'href="./portfolio.html?u=${esc(m.username)}"')
   .replaceAll('portLink.href = `/@${state.user.username}`', 'portLink.href = `./portfolio.html?u=${state.user.username}`')
   .replaceAll('`${window.location.origin}/@${data.user.username}`', 'window.MasarakStore.portfolioUrlFor(data.user.username)')
   .replaceAll('`${window.location.origin}/@${res.user.username}`', 'window.MasarakStore.portfolioUrlFor(res.user.username)')
@@ -1389,7 +1500,7 @@ fs.writeFileSync(path.join(docsDir, 'portfolio.html'), buildPortfolioHtml(), 'ut
 fs.writeFileSync(path.join(docsDir, 'cv.html'), buildCvHtml(), 'utf8');
 
 // Relative Service Worker
-fs.writeFileSync(path.join(docsDir, 'sw.js'), `const CACHE_NAME = 'masarak-pages-v4';
+fs.writeFileSync(path.join(docsDir, 'sw.js'), `const CACHE_NAME = 'masarak-pages-v5';
 const ASSETS = ['./', './index.html', './portfolio.html', './cv.html', './css/app.css', './js/supabase-config.js', './js/cloud-sync.js', './js/qr-browser.js', './js/local-api.js', './js/app.js', './manifest.json', './icons/icon.svg'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

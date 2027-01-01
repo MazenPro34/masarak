@@ -55,8 +55,17 @@
       projs=(snap.p||[]).map(function(x){return {custom_title_ar:x.t_ar,custom_title_en:x.t_en,tech_stack:x.st||[],cv_bullets_ar:x.b_ar||[],cv_bullets_en:x.b_en||[]};});
       document.getElementById('backBtn').href='./portfolio.html'+window.location.hash;
     } else {
-      var uname=(new URLSearchParams(window.location.search).get('u')||'mazen').toLowerCase();
-      user=store.users.find(function(u){return u.username.toLowerCase()===uname;})||store.users[0];
+      var localCvUser=store.users.find(function(u){return u.username.toLowerCase()===uname;});
+      if(!localCvUser && uname !== 'mazen'){
+        document.getElementById('sheet').innerHTML=
+          '<div style="text-align:center;padding:36px 16px">'
+          +'<h2 style="border:none;font-size:20px;margin:0 0 8px"><span data-lang="ar">السيرة الذاتية غير منشورة بعد</span><span data-lang="en">Resume not published yet</span></h2>'
+          +'<p style="color:#52525B;margin:0 0 18px"><span data-lang="ar">لم يقم صاحب الحساب <strong>@'+esc(uname)+'</strong> بنشر سيرته الذاتية على السحابة بعد.</span><span data-lang="en">The owner of <strong>@'+esc(uname)+'</strong> has not published their cloud resume yet.</span></p>'
+          +'<a href="./index.html" class="btn btn-p"><span data-lang="ar">العودة إلى مسارك</span><span data-lang="en">Open Masarak</span></a></div>';
+        document.getElementById('langBtn').onclick=function(){var h=document.documentElement;var n=h.getAttribute('lang')==='ar'?'en':'ar';h.setAttribute('lang',n);h.setAttribute('dir',n==='ar'?'rtl':'ltr');};
+        return;
+      }
+      user=localCvUser||store.users[0];
       document.getElementById('backBtn').href='./portfolio.html?u='+encodeURIComponent(user.username);
       track=store.tracks.find(function(t){return t.id===user.active_track_id;})||store.tracks[0];
       projs=store.user_projects.filter(function(up){return up.user_id===user.id&&up.is_public&&up.status==='completed';});

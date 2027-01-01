@@ -91,6 +91,8 @@
     adminSettings: null,
     shareData: null,
     shareLang: 'ar',
+    cloudStatus: null,
+    community: [],
   };
 
   function esc(val) {
@@ -437,7 +439,11 @@
             ${renderRoadmapList(activeTrack.projects)}`
           : ''
       }
+
+      <div id="communityShowcaseSlot"></div>
     `;
+
+    loadCommunityShowcase();
 
     content.querySelectorAll('[data-open-project]').forEach((el) => {
       el.addEventListener('click', () => {
@@ -468,6 +474,40 @@
     if (switchBtn) switchBtn.addEventListener('click', () => navigate('tracks'));
     const completedExplore = document.getElementById('completedExploreBtn');
     if (completedExplore) completedExplore.addEventListener('click', () => navigate('tracks'));
+  }
+
+  async function loadCommunityShowcase() {
+    const slot = document.getElementById('communityShowcaseSlot');
+    if (!slot) return;
+    try {
+      const res = await api('/api/community');
+      const members = Array.isArray(res.members) ? res.members : [];
+      state.community = members;
+      const curSlot = document.getElementById('communityShowcaseSlot');
+      if (!curSlot || !members.length) return;
+      curSlot.innerHTML = `
+        <div class="section-bar" style="margin-top:20px;">
+          <h3>معارض الخريجين المنشورة</h3>
+          <span class="tag tag-accent">${members.length}</span>
+        </div>
+        <div class="community-grid">
+          ${members
+            .map((m) => `
+              <a href="./portfolio.html?u=${esc(m.username)}" target="_blank" rel="noopener" class="community-card">
+                <div class="community-avatar">${esc((m.name || m.username || 'M').slice(0, 1).toUpperCase())}</div>
+                <div class="community-body">
+                  <div class="community-name">${esc(m.name || m.username)}</div>
+                  <div class="community-meta">${esc(m.track_name_ar || 'تقنية المعلومات')} · @${esc(m.username)}</div>
+                </div>
+                <span class="community-pill">${Number(m.completed_projects || 0)} مشاريع</span>
+              </a>
+            `)
+            .join('')}
+        </div>
+      `;
+    } catch {
+      // silent when offline
+    }
   }
 
   // ---------- View 2: Tracks Explorer (2x2 Grid — Zero Clipping!) ----------
@@ -1485,6 +1525,20 @@
             </div>
           </div>
 
+          <div class="setting-row" id="pfCloudRow">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong>المزامنة السحابية (Supabase)</strong>
+                <span class="tag" id="pfCloudTag">جاري التحقق...</span>
+              </div>
+              <span id="pfCloudDesc">احفظ تقدمك ومشاريعك على السحابة لتعمل عبر جميع أجهزتك.</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-soft btn-sm hidden" id="pfCloudResendBtn">إرسال رابط التأكيد</button>
+              <button type="button" class="btn btn-primary btn-sm" id="pfCloudSyncBtn">مزامنة الآن</button>
+            </div>
+          </div>
+
           <div class="setting-row">
             <div>
               <strong>المظهر</strong>
@@ -1542,6 +1596,79 @@
     });
 
     document.getElementById('pfLogoutBtn').addEventListener('click', doLogout);
+
+    async function refreshCloudBadge() {
+      const tag = document.getElementById('pfCloudTag');
+      const desc = document.getElementById('pfCloudDesc');
+      const resendBtn = document.getElementById('pfCloudResendBtn');
+      const syncBtn = document.getElementById('pfCloudSyncBtn');
+      if (!tag) return;
+      try {
+        const st = await api('/api/cloud/status');
+        state.cloudStatus = st;
+        if (st.is_demo) {
+          tag.className = 'tag';
+          tag.textContent = 'حساب تجريبي';
+          if (desc) desc.textContent = 'الحساب التجريبي للعرض المحلي فقط — أنشئ حسابك الشخصي للمزامنة السحابية.';
+          if (resendBtn) resendBtn.classList.add('hidden');
+          if (syncBtn) syncBtn.disabled = true;
+        } else if (st.connected) {
+          tag.className = 'tag tag-success';
+          tag.textContent = 'متصل بالسحابة ✓';
+          if (desc) desc.textContent = 'ملفك ومشاريعك متزامنة تلقائياً عبر جميع الأجهزة.';
+          if (resendBtn) resendBtn.classList.add('hidden');
+          if (syncBtn) syncBtn.disabled = false;
+        } else if (st.enabled) {
+          tag.className = 'tag tag-warn';
+          tag.textContent = 'بانتظار التفعيل';
+          if (desc) desc.textContent = 'أكّد بريدك الإلكتروني ثم اضغط «مزامنة الآن» لرفع جميع مشاريعك.';
+          if (resendBtn) resendBtn.classList.remove('hidden');
+          if (syncBtn) syncBtn.disabled = false;
+        } else {
+          tag.className = 'tag';
+          tag.textContent = 'محلي فقط';
+          if (desc) desc.textContent = 'الربط السحابي غير مفعّل على هذا الجهاز حالياً.';
+          if (resendBtn) resendBtn.classList.add('hidden');
+        }
+      } catch {
+        tag.textContent = 'غير متاح';
+      }
+    }
+    refreshCloudBadge();
+
+    const cloudSyncBtn = document.getElementById('pfCloudSyncBtn');
+    if (cloudSyncBtn) {
+      cloudSyncBtn.addEventListener('click', async () => {
+        const orig = cloudSyncBtn.textContent;
+        cloudSyncBtn.disabled = true;
+        cloudSyncBtn.textContent = 'جاري المزامنة...';
+        try {
+          const res = await api('/api/cloud/sync', { method: 'POST' });
+          toast(res.message_ar || 'تمت المزامنة بنجاح', 'success');
+          await refreshCloudBadge();
+        } catch (err) {
+          toast(err.message || 'تعذرت المزامنة حالياً', 'error');
+        } finally {
+          cloudSyncBtn.disabled = false;
+          cloudSyncBtn.textContent = orig;
+        }
+      });
+    }
+
+    const cloudResendBtn = document.getElementById('pfCloudResendBtn');
+    if (cloudResendBtn) {
+      cloudResendBtn.addEventListener('click', async () => {
+        cloudResendBtn.disabled = true;
+        try {
+          const res = await api('/api/cloud/resend', { method: 'POST' });
+          toast(res.message_ar || 'تم إرسال الرابط', res.ok ? 'success' : 'error');
+        } catch (err) {
+          toast(err.message || 'تعذر إعادة الإرسال', 'error');
+        } finally {
+          cloudResendBtn.disabled = false;
+        }
+      });
+    }
 
     const remToggle = document.getElementById('pfReminderToggle');
     if (remToggle) {

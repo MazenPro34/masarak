@@ -72,8 +72,9 @@
     if(!snap && window.MasarakCloud && window.MasarakCloud.isEnabled()){
       cloudData=await window.MasarakCloud.fetchPublicPortfolio(uname);
     }
-    var user, track, projects;
+    var user, track, projects, isCloudVerified = false;
     if(cloudData && cloudData.profile){
+      isCloudVerified = true;
       var cp=cloudData.profile;
       user={id:-2,name:cp.name,name_en:cp.name_en||cp.name,username:cp.username,email:'',headline_ar:cp.headline_ar||'',headline_en:cp.headline_en||cp.headline_ar||'',bio_ar:cp.bio_ar||'',bio_en:cp.bio_en||cp.bio_ar||'',github_url:cp.github_url||'',linkedin_url:cp.linkedin_url||''};
       track=store.tracks.find(function(t){return t.slug===cp.active_track_slug;})||{name_ar:'',name_en:''};
@@ -89,9 +90,19 @@
       projects=(snap.p||[]).map(function(x){return {custom_title_ar:x.t_ar,custom_title_en:x.t_en,track_name_ar:x.tr_ar,track_name_en:x.tr_en,case_study_ar:x.cs_ar,case_study_en:x.cs_en,tech_stack:x.st||[],cv_bullets_ar:x.b_ar||[],cv_bullets_en:x.b_en||[],github_url:x.gh||'',demo_url:x.dm||'',cover_image:''};});
       document.getElementById('cvLink').href='./cv.html'+window.location.hash;
     } else {
-      var params=new URLSearchParams(window.location.search);
-      var uname=(params.get('u')||'mazen').toLowerCase();
-      user=store.users.find(function(u){return u.username.toLowerCase()===uname;})||store.users[0];
+      var localUser = store.users.find(function(u){return u.username.toLowerCase()===uname;});
+      if(!localUser && uname !== 'mazen'){
+        document.getElementById('root').innerHTML=
+          '<div class="card" style="text-align:center;padding:42px 24px">'
+          +'<div style="width:58px;height:58px;border-radius:18px;background:var(--lavender);color:var(--brand);display:grid;place-items:center;font-size:22px;font-weight:800;margin:0 auto 14px">@</div>'
+          +'<h2 style="margin:0 0 8px"><span data-lang="ar">هذا المعرض غير منشور بعد</span><span data-lang="en">Portfolio not published yet</span></h2>'
+          +'<p style="color:var(--ink-2);max-width:460px;margin:0 auto 20px"><span data-lang="ar">لم يقم صاحب الحساب <strong>@'+esc(uname)+'</strong> بتفعيل المزامنة السحابية أو نشر معرض أعماله بعد.</span><span data-lang="en">The owner of <strong>@'+esc(uname)+'</strong> has not synced or published their portfolio yet.</span></p>'
+          +'<a href="./index.html" class="btn btn-primary"><span data-lang="ar">العودة إلى مسارك</span><span data-lang="en">Open Masarak</span></a></div>';
+        document.getElementById('langBtn').onclick=function(){var h=document.documentElement;var n=h.getAttribute('lang')==='ar'?'en':'ar';h.setAttribute('lang',n);h.setAttribute('dir',n==='ar'?'rtl':'ltr');};
+        document.getElementById('themeBtn').onclick=function(){var h=document.documentElement;h.setAttribute('data-theme',h.getAttribute('data-theme')==='dark'?'light':'dark');};
+        return;
+      }
+      user=localUser||store.users[0];
       track=store.tracks.find(function(t){return t.id===user.active_track_id;})||store.tracks[0];
       document.getElementById('cvLink').href='./cv.html?u='+encodeURIComponent(user.username);
       projects=store.user_projects.filter(function(up){return up.user_id===user.id&&up.is_public&&up.status==='completed';});
@@ -124,7 +135,7 @@
       '<div class="grid"><div class="card"><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">'
       +'<div class="avatar">'+esc((user.name||user.username).slice(0,1))+'</div>'
       +'<div><h1 style="margin:0;font-size:24px"><span data-lang="ar">'+esc(user.name)+'</span><span data-lang="en">'+esc(user.name_en||user.name)+'</span></h1>'
-      +'<span style="font-size:13px;color:var(--muted);direction:ltr;display:inline-block">@'+esc(user.username)+'</span></div></div>'
+      +'<span style="font-size:13px;color:var(--muted);direction:ltr;display:inline-block">@'+esc(user.username)+'</span>'+(isCloudVerified?'<span class="ok-tag" style="margin-inline-start:8px;"><span data-lang="ar">موثّق سحابياً ✓</span><span data-lang="en">Cloud Verified ✓</span></span>':'')+'</div></div>'
       +'<p style="color:var(--brand);font-weight:700;margin:10px 0 4px"><span data-lang="ar">'+esc(user.headline_ar)+'</span><span data-lang="en">'+esc(user.headline_en||user.headline_ar)+'</span></p>'
       +'<p style="color:var(--ink-2);margin:0"><span data-lang="ar">'+esc(user.bio_ar)+'</span><span data-lang="en">'+esc(user.bio_en||user.bio_ar)+'</span></p>'
       +'<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);font-size:13px;color:var(--ink-2)"><strong>'+projects.length+'</strong> <span data-lang="ar">مشاريع مُنجزة</span><span data-lang="en">verified projects</span> · <span data-lang="ar">'+esc(track?track.name_ar:'')+'</span><span data-lang="en">'+esc(track?track.name_en:'')+'</span></div>'
