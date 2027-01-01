@@ -27,15 +27,28 @@
     <div style="display:flex;gap:8px"><button class="btn" id="langBtn">EN / عربي</button><button class="btn btn-p" onclick="window.print()"><span data-lang="ar">حفظ PDF</span><span data-lang="en">Save PDF</span></button></div>
   </div>
   <main class="sheet" id="sheet"></main>
+  <script src="./js/supabase-config.js"></script>
+  <script src="./js/cloud-sync.js"></script>
   <script src="./js/qr-browser.js"></script>
   <script src="./js/local-api.js"></script>
   <script>
-  (function(){
+  (async function(){
     var esc=function(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');};
     var store=window.MasarakStore.loadStore();
+    var uname=(new URLSearchParams(window.location.search).get('u')||'mazen').toLowerCase();
     var snap=window.MasarakStore.decodePortfolioHash();
+    var cloudData=null;
+    if(!snap && window.MasarakCloud && window.MasarakCloud.isEnabled()){
+      cloudData=await window.MasarakCloud.fetchPublicPortfolio(uname);
+    }
     var user, track, projs;
-    if(snap){
+    if(cloudData && cloudData.profile){
+      var cp=cloudData.profile;
+      user={id:-2,name:cp.name,name_en:cp.name_en||cp.name,username:cp.username,email:'',headline_ar:cp.headline_ar||'',headline_en:cp.headline_en||cp.headline_ar||'',bio_ar:cp.bio_ar||'',bio_en:cp.bio_en||cp.bio_ar||'',github_url:cp.github_url||'',linkedin_url:cp.linkedin_url||''};
+      track=store.tracks.find(function(t){return t.slug===cp.active_track_slug;})||{name_ar:'',name_en:''};
+      document.getElementById('backBtn').href='./portfolio.html?u='+encodeURIComponent(user.username);
+      projs=(cloudData.projects||[]).map(function(x){return {custom_title_ar:x.title_ar,custom_title_en:x.title_en,tech_stack:x.tech_stack||[],cv_bullets_ar:x.cv_bullets_ar||[],cv_bullets_en:x.cv_bullets_en||[]};});
+    } else if(snap){
       var su=snap.u;
       user={id:-1,name:su.n,name_en:su.ne||su.n,username:su.un||'user',email:su.em||'',headline_ar:su.ha||'',headline_en:su.he||su.ha||'',bio_ar:su.ba||'',bio_en:su.be||su.ba||'',github_url:su.gh||'',linkedin_url:su.li||''};
       track={name_ar:su.ta||'',name_en:su.te||''};

@@ -1182,6 +1182,34 @@
           </div>
 
           <div class="card">
+            <div class="section-block-head" style="margin-bottom:12px;">
+              <div>
+                <h3>الربط السحابي (Supabase)</h3>
+                <p>${cfg.has_supabase ? `متصل بـ <strong class="ltr">${esc(cfg.supabase_url)}</strong>` : 'وضع الحفظ المحلي مفعّل — اربط Supabase لتزامن سحابي عالمي لكل الطلاب.'}</p>
+              </div>
+              <span class="tag ${cfg.has_supabase ? 'tag-success' : ''}">${cfg.has_supabase ? 'متصل بالسحابة' : 'محلي فقط'}</span>
+            </div>
+            <form id="adminSupabaseForm" class="form-stack">
+              <div class="field">
+                <label for="sbUrlInput">Supabase Project URL</label>
+                <input id="sbUrlInput" class="input ltr" type="url" value="${esc(cfg.supabase_url || '')}" placeholder="https://xxxx.supabase.co" />
+              </div>
+              <div class="field">
+                <label for="sbAnonInput">Anon Public Key</label>
+                <input id="sbAnonInput" class="input ltr" type="password" placeholder="${cfg.has_supabase ? esc(cfg.supabase_masked_key || 'مفتاح محفوظ') : 'eyJhbGciOi...'}" />
+              </div>
+              <div id="sbTestResult" style="font-size:12.5px;color:var(--ink-secondary);"></div>
+              <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;">
+                <button type="button" class="btn btn-soft btn-sm" id="copySupabaseSqlBtn">نسخ كود SQL</button>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  ${cfg.has_supabase && cfg.supabase_source !== 'env' ? '<button type="button" class="btn btn-danger btn-sm" id="clearSupabaseBtn">إيقاف الربط</button>' : ''}
+                  <button type="submit" class="btn btn-primary btn-sm" id="saveSupabaseBtn">حفظ واختبار الاتصال</button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
             <h3 style="margin:0 0 14px;font-size:15px;">إضافة مسار جديد</h3>
             <form id="adminTrackForm" class="form-stack">
               <div class="form-grid-2">
@@ -1283,6 +1311,61 @@
             navigate('profile', { profileTab: 'admin' });
           } catch (err) {
             toast(err.message, 'error');
+          }
+        });
+      }
+
+      document.getElementById('adminSupabaseForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const url = document.getElementById('sbUrlInput').value.trim();
+        const key = document.getElementById('sbAnonInput').value.trim();
+        const out = document.getElementById('sbTestResult');
+        const btn = document.getElementById('saveSupabaseBtn');
+        if (!url) return toast('أدخل رابط مشروع Supabase أولاً', 'error');
+        btn.disabled = true;
+        out.textContent = 'جاري الحفظ واختبار الاتصال...';
+        try {
+          const payload = { supabase_url: url };
+          if (key) payload.supabase_anon_key = key;
+          await api('/api/admin/settings', { method: 'PUT', body: JSON.stringify(payload) });
+          const test = await api('/api/admin/supabase/test', {
+            method: 'POST',
+            body: JSON.stringify({ supabase_url: url, supabase_anon_key: key || undefined }),
+          });
+          out.style.color = test.ok && test.tables_ready ? 'var(--success)' : 'var(--warn)';
+          out.textContent = test.message_ar || 'تم اختبار الاتصال';
+          toast(test.message_ar || 'تم الحفظ', test.ok ? 'success' : 'info');
+        } catch (err) {
+          out.style.color = 'var(--danger)';
+          out.textContent = err.message;
+          toast(err.message, 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      const clearSbBtn = document.getElementById('clearSupabaseBtn');
+      if (clearSbBtn) {
+        clearSbBtn.addEventListener('click', async () => {
+          try {
+            await api('/api/admin/settings', { method: 'PUT', body: JSON.stringify({ clear_supabase: true }) });
+            toast('تم إيقاف الربط السحابي والعودة للوضع المحلي', 'success');
+            navigate('profile', { profileTab: 'admin' });
+          } catch (err) {
+            toast(err.message, 'error');
+          }
+        });
+      }
+
+      const copySqlBtn = document.getElementById('copySupabaseSqlBtn');
+      if (copySqlBtn) {
+        copySqlBtn.addEventListener('click', async () => {
+          try {
+            const sqlText = window.MASARAK_SUPABASE_SQL || (await (await fetch('https://raw.githubusercontent.com/MazenPro34/masarak/main/SUPABASE-SETUP.sql')).text());
+            await navigator.clipboard.writeText(sqlText);
+            toast('تم نسخ كود SUPABASE-SETUP.sql ✓', 'success');
+          } catch {
+            toast('افتح ملف SUPABASE-SETUP.sql في المستودع لنسخه');
           }
         });
       }

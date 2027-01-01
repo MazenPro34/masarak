@@ -133,6 +133,9 @@
   function portfolioUrlFor(username) {
     var base = publicBaseUrl() + 'portfolio.html?u=' + encodeURIComponent(username || 'mazen');
     try {
+      if (window.MasarakCloud && window.MasarakCloud.isEnabled()) {
+        return base;
+      }
       if (username && username.toLowerCase() !== 'mazen') {
         var st = loadStore();
         var enc = encodePortfolioSnapshot(st, username);
@@ -495,6 +498,12 @@
       var rtok = 'tok_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
       store.sessions[rtok] = nu.id;
       saveStore(store);
+      if (window.MasarakCloud && window.MasarakCloud.isEnabled()) {
+        window.MasarakCloud.signUp(email, String(body.password)).then(function () {
+          var trObj = store.tracks.find(function (t) { return t.id === nu.active_track_id; });
+          return window.MasarakCloud.syncProfile(nu, trObj ? trObj.slug : 'ai-engineering');
+        }).catch(function () {});
+      }
       return makeJsonResponse({ token: rtok, user: stripUser(nu), stats: getUserStats(store, nu), portfolio_url: portfolioUrlFor(nu.username) }, 201);
     }
     if (pathname === '/api/auth/logout' && method === 'POST') {
@@ -526,6 +535,10 @@
       if (body.active_track_id !== undefined) user.active_track_id = Number(body.active_track_id) || user.active_track_id;
       if (body.theme_preference === 'light' || body.theme_preference === 'dark') user.theme_preference = body.theme_preference;
       saveStore(store);
+      if (window.MasarakCloud && window.MasarakCloud.isEnabled()) {
+        var trSync = store.tracks.find(function (t) { return t.id === user.active_track_id; });
+        window.MasarakCloud.syncProfile(user, trSync ? trSync.slug : 'ai-engineering').catch(function () {});
+      }
       return makeJsonResponse({ user: stripUser(user), stats: getUserStats(store, user), portfolio_url: portfolioUrlFor(user.username) });
     }
     if (pathname === '/api/me/qr') {
@@ -607,7 +620,12 @@
       record.updated_at = new Date().toISOString();
       if (!ex) store.user_projects.push(record);
       saveStore(store);
-      return makeJsonResponse({ ok: true, user_project: formatUp(record), stats: getUserStats(store, user) });
+      var formattedRec = formatUp(record);
+      if (window.MasarakCloud && window.MasarakCloud.isEnabled()) {
+        var pTr = store.tracks.find(function (t) { return t.id === record.track_id; });
+        window.MasarakCloud.syncProject(formattedRec, pTr ? pTr.slug : 'ai-engineering').catch(function () {});
+      }
+      return makeJsonResponse({ ok: true, user_project: formattedRec, stats: getUserStats(store, user) });
     }
     if (pathname === '/api/my-projects' && method === 'GET') {
       var list = store.user_projects.filter(function (up) { return up.user_id === user.id; }).map(function (up) {
@@ -707,15 +725,38 @@
     if (pathname === '/api/admin/settings' && method === 'GET') {
       if (user.role !== 'admin') return makeJsonResponse({ error: 'مخصص للمدير' }, 403);
       var k = (store.settings && store.settings.gemini_api_key) || '';
-      return makeJsonResponse({ has_gemini_key: Boolean(k), source: k ? 'db' : 'none', masked_key: k ? k.slice(0, 6) + '••••' + k.slice(-4) : '' });
+      var sb = (window.MasarakCloud && window.MasarakCloud.getConfig()) || { url: '', anonKey: '' };
+      return makeJsonResponse({
+        has_gemini_key: Boolean(k), source: k ? 'db' : 'none', masked_key: k ? k.slice(0, 6) + '••••' + k.slice(-4) : '',
+        has_supabase: Boolean(sb.url && sb.anonKey), supabase_url: sb.url || '',
+        supabase_masked_key: sb.anonKey ? sb.anonKey.slice(0, 8) + '••••' + sb.anonKey.slice(-4) : '',
+        supabase_source: sb.url ? 'db' : 'none',
+      });
     }
     if (pathname === '/api/admin/settings' && method === 'PUT') {
       if (user.role !== 'admin') return makeJsonResponse({ error: 'مخصص للمدير' }, 403);
       if (body.clear) store.settings.gemini_api_key = '';
-      else if (typeof body.gemini_api_key === 'string') store.settings.gemini_api_key = body.gemini_api_key.trim();
+      else if (typeof body.gemini_api_key === 'string' && body.gemini_api_key.trim()) store.settings.gemini_api_key = body.gemini_api_key.trim();
       saveStore(store);
+      if (window.MasarakCloud) {
+        if (body.clear_supabase) window.MasarakCloud.clearConfig();
+        else if (body.supabase_url !== undefined || body.supabase_anon_key !== undefined) {
+          window.MasarakCloud.saveConfig({ url: body.supabase_url, anonKey: body.supabase_anon_key });
+        }
+      }
       var nk = store.settings.gemini_api_key || '';
-      return makeJsonResponse({ ok: true, has_gemini_key: Boolean(nk), masked_key: nk ? nk.slice(0, 6) + '••••' + nk.slice(-4) : '' });
+      var nsb = (window.MasarakCloud && window.MasarakCloud.getConfig()) || { url: '', anonKey: '' };
+      return makeJsonResponse({
+        ok: true, has_gemini_key: Boolean(nk), masked_key: nk ? nk.slice(0, 6) + '••••' + nk.slice(-4) : '',
+        has_supabase: Boolean(nsb.url && nsb.anonKey), supabase_url: nsb.url || '',
+        supabase_masked_key: nsb.anonKey ? nsb.anonKey.slice(0, 8) + '••••' + nsb.anonKey.slice(-4) : '',
+      });
+    }
+    if (pathname === '/api/admin/supabase/test' && method === 'POST') {
+      if (user.role !== 'admin') return makeJsonResponse({ error: 'مخصص للمدير' }, 403);
+      if (!window.MasarakCloud) return makeJsonResponse({ ok: false, tables_ready: false, message_ar: 'وحدة الربط السحابي غير محمّلة.' }, 500);
+      var testRes = await window.MasarakCloud.testConnection({ url: body.supabase_url, anonKey: body.supabase_anon_key });
+      return makeJsonResponse(testRes, testRes.ok ? 200 : 400);
     }
     if (pathname === '/api/admin/tracks' && method === 'POST') {
       if (user.role !== 'admin') return makeJsonResponse({ error: 'مخصص للمدير' }, 403);

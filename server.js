@@ -1083,10 +1083,17 @@ app.get('/api/admin/settings', requireAdmin, (req, res) => {
   const masked = activeKey
     ? `${activeKey.slice(0, 6)}••••${activeKey.slice(-4)}`
     : '';
+  const sbUrl = (process.env.SUPABASE_URL || getSetting('supabase_url') || '').replace(/\/+$/, '');
+  const sbKey = process.env.SUPABASE_ANON_KEY || getSetting('supabase_anon_key') || '';
+  const sbMasked = sbKey ? `${sbKey.slice(0, 8)}••••${sbKey.slice(-4)}` : '';
   res.json({
     has_gemini_key: Boolean(activeKey),
     source: envKey ? 'env' : storedKey ? 'db' : 'none',
     masked_key: masked,
+    has_supabase: Boolean(sbUrl && sbKey),
+    supabase_url: sbUrl,
+    supabase_masked_key: sbMasked,
+    supabase_source: process.env.SUPABASE_URL ? 'env' : (getSetting('supabase_url') ? 'db' : 'none'),
   });
 });
 
@@ -1094,15 +1101,66 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
   const body = req.body || {};
   if (body.clear === true) {
     setSetting('gemini_api_key', '');
-  } else if (typeof body.gemini_api_key === 'string') {
+  } else if (typeof body.gemini_api_key === 'string' && body.gemini_api_key.trim()) {
     setSetting('gemini_api_key', body.gemini_api_key.trim().slice(0, 300));
   }
+  if (body.clear_supabase === true) {
+    setSetting('supabase_url', '');
+    setSetting('supabase_anon_key', '');
+  } else {
+    if (typeof body.supabase_url === 'string') {
+      const cleanUrl = body.supabase_url.trim().replace(/\/+$/, '').slice(0, 300);
+      setSetting('supabase_url', cleanUrl);
+    }
+    if (typeof body.supabase_anon_key === 'string' && body.supabase_anon_key.trim()) {
+      setSetting('supabase_anon_key', body.supabase_anon_key.trim().slice(0, 500));
+    }
+  }
   const activeKey = process.env.GEMINI_API_KEY || getSetting('gemini_api_key');
+  const sbUrl = (process.env.SUPABASE_URL || getSetting('supabase_url') || '').replace(/\/+$/, '');
+  const sbKey = process.env.SUPABASE_ANON_KEY || getSetting('supabase_anon_key') || '';
   res.json({
     ok: true,
     has_gemini_key: Boolean(activeKey),
     masked_key: activeKey ? `${activeKey.slice(0, 6)}••••${activeKey.slice(-4)}` : '',
+    has_supabase: Boolean(sbUrl && sbKey),
+    supabase_url: sbUrl,
+    supabase_masked_key: sbKey ? `${sbKey.slice(0, 8)}••••${sbKey.slice(-4)}` : '',
   });
+});
+
+app.post('/api/admin/supabase/test', requireAdmin, async (req, res) => {
+  const body = req.body || {};
+  const sbUrl = String(body.supabase_url || process.env.SUPABASE_URL || getSetting('supabase_url') || '').trim().replace(/\/+$/, '');
+  const sbKey = String(body.supabase_anon_key || process.env.SUPABASE_ANON_KEY || getSetting('supabase_anon_key') || '').trim();
+  if (!sbUrl || !sbKey) {
+    return res.status(400).json({ ok: false, tables_ready: false, message_ar: 'أدخل Project URL ومفتاح Anon Key أولاً.' });
+  }
+  if (!/^https:\/\/[a-z0-9.-]+/i.test(sbUrl)) {
+    return res.status(400).json({ ok: false, tables_ready: false, message_ar: 'يجب أن يبدأ الرابط بـ https://' });
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 7000);
+  try {
+    const resp = await fetch(`${sbUrl}/rest/v1/profiles?select=username&limit=1`, {
+      headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` },
+      signal: ctrl.signal,
+    });
+    if (resp.ok) {
+      return res.json({ ok: true, tables_ready: true, message_ar: 'تم الاتصال بـ Supabase بنجاح وجداول مسارك جاهزة ✓' });
+    }
+    if (resp.status === 404) {
+      return res.json({ ok: true, tables_ready: false, message_ar: 'الاتصال نجح، لكن الجداول غير موجودة بعد — الصق ملف SUPABASE-SETUP.sql في SQL Editor.' });
+    }
+    if (resp.status === 401 || resp.status === 403) {
+      return res.status(400).json({ ok: false, tables_ready: false, message_ar: 'تم رفض المفتاح — تأكد من نسخ مفتاح anon public الصحيح.' });
+    }
+    return res.json({ ok: false, tables_ready: false, message_ar: `استجابة غير متوقعة من Supabase (HTTP ${resp.status})` });
+  } catch (err) {
+    return res.status(502).json({ ok: false, tables_ready: false, message_ar: `تعذر الوصول إلى Supabase: ${err.message}` });
+  } finally {
+    clearTimeout(timer);
+  }
 });
 
 // Public ATS CV Page (/@username/cv)

@@ -279,6 +279,9 @@ function buildLocalApiScript(seedSnapshot) {
   function portfolioUrlFor(username) {
     var base = publicBaseUrl() + 'portfolio.html?u=' + encodeURIComponent(username || 'mazen');
     try {
+      if (window.MasarakCloud && window.MasarakCloud.isEnabled()) {
+        return base;
+      }
       if (username && username.toLowerCase() !== 'mazen') {
         var st = loadStore();
         var enc = encodePortfolioSnapshot(st, username);
@@ -641,6 +644,12 @@ function buildLocalApiScript(seedSnapshot) {
       var rtok = 'tok_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
       store.sessions[rtok] = nu.id;
       saveStore(store);
+      if (window.MasarakCloud && window.MasarakCloud.isEnabled()) {
+        window.MasarakCloud.signUp(email, String(body.password)).then(function () {
+          var trObj = store.tracks.find(function (t) { return t.id === nu.active_track_id; });
+          return window.MasarakCloud.syncProfile(nu, trObj ? trObj.slug : 'ai-engineering');
+        }).catch(function () {});
+      }
       return makeJsonResponse({ token: rtok, user: stripUser(nu), stats: getUserStats(store, nu), portfolio_url: portfolioUrlFor(nu.username) }, 201);
     }
     if (pathname === '/api/auth/logout' && method === 'POST') {
@@ -672,6 +681,10 @@ function buildLocalApiScript(seedSnapshot) {
       if (body.active_track_id !== undefined) user.active_track_id = Number(body.active_track_id) || user.active_track_id;
       if (body.theme_preference === 'light' || body.theme_preference === 'dark') user.theme_preference = body.theme_preference;
       saveStore(store);
+      if (window.MasarakCloud && window.MasarakCloud.isEnabled()) {
+        var trSync = store.tracks.find(function (t) { return t.id === user.active_track_id; });
+        window.MasarakCloud.syncProfile(user, trSync ? trSync.slug : 'ai-engineering').catch(function () {});
+      }
       return makeJsonResponse({ user: stripUser(user), stats: getUserStats(store, user), portfolio_url: portfolioUrlFor(user.username) });
     }
     if (pathname === '/api/me/qr') {
@@ -753,7 +766,12 @@ function buildLocalApiScript(seedSnapshot) {
       record.updated_at = new Date().toISOString();
       if (!ex) store.user_projects.push(record);
       saveStore(store);
-      return makeJsonResponse({ ok: true, user_project: formatUp(record), stats: getUserStats(store, user) });
+      var formattedRec = formatUp(record);
+      if (window.MasarakCloud && window.MasarakCloud.isEnabled()) {
+        var pTr = store.tracks.find(function (t) { return t.id === record.track_id; });
+        window.MasarakCloud.syncProject(formattedRec, pTr ? pTr.slug : 'ai-engineering').catch(function () {});
+      }
+      return makeJsonResponse({ ok: true, user_project: formattedRec, stats: getUserStats(store, user) });
     }
     if (pathname === '/api/my-projects' && method === 'GET') {
       var list = store.user_projects.filter(function (up) { return up.user_id === user.id; }).map(function (up) {
@@ -853,15 +871,38 @@ function buildLocalApiScript(seedSnapshot) {
     if (pathname === '/api/admin/settings' && method === 'GET') {
       if (user.role !== 'admin') return makeJsonResponse({ error: 'مخصص للمدير' }, 403);
       var k = (store.settings && store.settings.gemini_api_key) || '';
-      return makeJsonResponse({ has_gemini_key: Boolean(k), source: k ? 'db' : 'none', masked_key: k ? k.slice(0, 6) + '••••' + k.slice(-4) : '' });
+      var sb = (window.MasarakCloud && window.MasarakCloud.getConfig()) || { url: '', anonKey: '' };
+      return makeJsonResponse({
+        has_gemini_key: Boolean(k), source: k ? 'db' : 'none', masked_key: k ? k.slice(0, 6) + '••••' + k.slice(-4) : '',
+        has_supabase: Boolean(sb.url && sb.anonKey), supabase_url: sb.url || '',
+        supabase_masked_key: sb.anonKey ? sb.anonKey.slice(0, 8) + '••••' + sb.anonKey.slice(-4) : '',
+        supabase_source: sb.url ? 'db' : 'none',
+      });
     }
     if (pathname === '/api/admin/settings' && method === 'PUT') {
       if (user.role !== 'admin') return makeJsonResponse({ error: 'مخصص للمدير' }, 403);
       if (body.clear) store.settings.gemini_api_key = '';
-      else if (typeof body.gemini_api_key === 'string') store.settings.gemini_api_key = body.gemini_api_key.trim();
+      else if (typeof body.gemini_api_key === 'string' && body.gemini_api_key.trim()) store.settings.gemini_api_key = body.gemini_api_key.trim();
       saveStore(store);
+      if (window.MasarakCloud) {
+        if (body.clear_supabase) window.MasarakCloud.clearConfig();
+        else if (body.supabase_url !== undefined || body.supabase_anon_key !== undefined) {
+          window.MasarakCloud.saveConfig({ url: body.supabase_url, anonKey: body.supabase_anon_key });
+        }
+      }
       var nk = store.settings.gemini_api_key || '';
-      return makeJsonResponse({ ok: true, has_gemini_key: Boolean(nk), masked_key: nk ? nk.slice(0, 6) + '••••' + nk.slice(-4) : '' });
+      var nsb = (window.MasarakCloud && window.MasarakCloud.getConfig()) || { url: '', anonKey: '' };
+      return makeJsonResponse({
+        ok: true, has_gemini_key: Boolean(nk), masked_key: nk ? nk.slice(0, 6) + '••••' + nk.slice(-4) : '',
+        has_supabase: Boolean(nsb.url && nsb.anonKey), supabase_url: nsb.url || '',
+        supabase_masked_key: nsb.anonKey ? nsb.anonKey.slice(0, 8) + '••••' + nsb.anonKey.slice(-4) : '',
+      });
+    }
+    if (pathname === '/api/admin/supabase/test' && method === 'POST') {
+      if (user.role !== 'admin') return makeJsonResponse({ error: 'مخصص للمدير' }, 403);
+      if (!window.MasarakCloud) return makeJsonResponse({ ok: false, tables_ready: false, message_ar: 'وحدة الربط السحابي غير محمّلة.' }, 500);
+      var testRes = await window.MasarakCloud.testConnection({ url: body.supabase_url, anonKey: body.supabase_anon_key });
+      return makeJsonResponse(testRes, testRes.ok ? 200 : 400);
     }
     if (pathname === '/api/admin/tracks' && method === 'POST') {
       if (user.role !== 'admin') return makeJsonResponse({ error: 'مخصص للمدير' }, 403);
@@ -963,15 +1004,32 @@ function buildPortfolioHtml() {
       <a href="./index.html" style="color:var(--brand);font-weight:700;text-decoration:none;"><span data-lang="ar">ابدأ مسارك الآن</span><span data-lang="en">Start your path</span></a>
     </footer>
   </div>
+  <script src="./js/supabase-config.js"></script>
+  <script src="./js/cloud-sync.js"></script>
   <script src="./js/qr-browser.js"></script>
   <script src="./js/local-api.js"></script>
   <script>
-  (function(){
+  (async function(){
     var esc=function(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');};
     var store=window.MasarakStore.loadStore();
+    var params=new URLSearchParams(window.location.search);
+    var uname=(params.get('u')||'mazen').toLowerCase();
     var snap=window.MasarakStore.decodePortfolioHash();
+    var cloudData=null;
+    if(!snap && window.MasarakCloud && window.MasarakCloud.isEnabled()){
+      cloudData=await window.MasarakCloud.fetchPublicPortfolio(uname);
+    }
     var user, track, projects;
-    if(snap){
+    if(cloudData && cloudData.profile){
+      var cp=cloudData.profile;
+      user={id:-2,name:cp.name,name_en:cp.name_en||cp.name,username:cp.username,email:'',headline_ar:cp.headline_ar||'',headline_en:cp.headline_en||cp.headline_ar||'',bio_ar:cp.bio_ar||'',bio_en:cp.bio_en||cp.bio_ar||'',github_url:cp.github_url||'',linkedin_url:cp.linkedin_url||''};
+      track=store.tracks.find(function(t){return t.slug===cp.active_track_slug;})||{name_ar:'',name_en:''};
+      document.getElementById('cvLink').href='./cv.html?u='+encodeURIComponent(user.username);
+      projects=(cloudData.projects||[]).map(function(x){
+        var ctr=store.tracks.find(function(t){return t.slug===x.track_slug;})||{};
+        return {custom_title_ar:x.title_ar,custom_title_en:x.title_en,track_name_ar:ctr.name_ar||'',track_name_en:ctr.name_en||'',case_study_ar:x.case_study_ar,case_study_en:x.case_study_en,tech_stack:x.tech_stack||[],cv_bullets_ar:x.cv_bullets_ar||[],cv_bullets_en:x.cv_bullets_en||[],github_url:x.github_url||'',demo_url:x.demo_url||'',cover_image:x.cover_image||''};
+      });
+    } else if(snap){
       var su=snap.u;
       user={id:-1,name:su.n,name_en:su.ne||su.n,username:su.un||'user',email:su.em||'',headline_ar:su.ha||'',headline_en:su.he||su.ha||'',bio_ar:su.ba||'',bio_en:su.be||su.ba||'',github_url:su.gh||'',linkedin_url:su.li||''};
       track={name_ar:su.ta||'',name_en:su.te||''};
@@ -1058,15 +1116,28 @@ function buildCvHtml() {
     <div style="display:flex;gap:8px"><button class="btn" id="langBtn">EN / عربي</button><button class="btn btn-p" onclick="window.print()"><span data-lang="ar">حفظ PDF</span><span data-lang="en">Save PDF</span></button></div>
   </div>
   <main class="sheet" id="sheet"></main>
+  <script src="./js/supabase-config.js"></script>
+  <script src="./js/cloud-sync.js"></script>
   <script src="./js/qr-browser.js"></script>
   <script src="./js/local-api.js"></script>
   <script>
-  (function(){
+  (async function(){
     var esc=function(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');};
     var store=window.MasarakStore.loadStore();
+    var uname=(new URLSearchParams(window.location.search).get('u')||'mazen').toLowerCase();
     var snap=window.MasarakStore.decodePortfolioHash();
+    var cloudData=null;
+    if(!snap && window.MasarakCloud && window.MasarakCloud.isEnabled()){
+      cloudData=await window.MasarakCloud.fetchPublicPortfolio(uname);
+    }
     var user, track, projs;
-    if(snap){
+    if(cloudData && cloudData.profile){
+      var cp=cloudData.profile;
+      user={id:-2,name:cp.name,name_en:cp.name_en||cp.name,username:cp.username,email:'',headline_ar:cp.headline_ar||'',headline_en:cp.headline_en||cp.headline_ar||'',bio_ar:cp.bio_ar||'',bio_en:cp.bio_en||cp.bio_ar||'',github_url:cp.github_url||'',linkedin_url:cp.linkedin_url||''};
+      track=store.tracks.find(function(t){return t.slug===cp.active_track_slug;})||{name_ar:'',name_en:''};
+      document.getElementById('backBtn').href='./portfolio.html?u='+encodeURIComponent(user.username);
+      projs=(cloudData.projects||[]).map(function(x){return {custom_title_ar:x.title_ar,custom_title_en:x.title_en,tech_stack:x.tech_stack||[],cv_bullets_ar:x.cv_bullets_ar||[],cv_bullets_en:x.cv_bullets_en||[]};});
+    } else if(snap){
       var su=snap.u;
       user={id:-1,name:su.n,name_en:su.ne||su.n,username:su.un||'user',email:su.em||'',headline_ar:su.ha||'',headline_en:su.he||su.ha||'',bio_ar:su.ba||'',bio_en:su.be||su.ba||'',github_url:su.gh||'',linkedin_url:su.li||''};
       track={name_ar:su.ta||'',name_en:su.te||''};
@@ -1120,12 +1191,14 @@ manifest.start_url = './index.html';
 manifest.icons = [{ src: './icons/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }];
 fs.writeFileSync(path.join(docsDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
 
-// Offline QR bundle + Local API
+// Offline QR bundle + Supabase Cloud Sync + Local API
+fs.copyFileSync(path.join(publicDir, 'js', 'supabase-config.js'), path.join(docsDir, 'js', 'supabase-config.js'));
+fs.copyFileSync(path.join(publicDir, 'js', 'cloud-sync.js'), path.join(docsDir, 'js', 'cloud-sync.js'));
 fs.writeFileSync(path.join(docsDir, 'js', 'qr-browser.js'), buildQrBrowserBundle(), 'utf8');
 const snapshot = extractSeedSnapshot();
 fs.writeFileSync(path.join(docsDir, 'js', 'local-api.js'), buildLocalApiScript(snapshot), 'utf8');
 
-// Rewrite public/index.html for relative paths + local-api
+// Rewrite public/index.html for relative paths + cloud-sync + local-api
 let indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
 indexHtml = indexHtml
   .replaceAll('href="/manifest.json"', 'href="./manifest.json"')
@@ -1133,7 +1206,7 @@ indexHtml = indexHtml
   .replaceAll('src="/icons/icon.svg"', 'src="./icons/icon.svg"')
   .replaceAll('href="/css/app.css"', 'href="./css/app.css"')
   .replaceAll('href="/@mazen"', 'href="./portfolio.html?u=mazen"')
-  .replace('<script src="/js/app.js"></script>', '<script src="./js/qr-browser.js"></script>\n  <script src="./js/local-api.js"></script>\n  <script src="./js/app.js"></script>');
+  .replace('<script src="/js/app.js"></script>', '<script src="./js/supabase-config.js"></script>\n  <script src="./js/cloud-sync.js"></script>\n  <script src="./js/qr-browser.js"></script>\n  <script src="./js/local-api.js"></script>\n  <script src="./js/app.js"></script>');
 fs.writeFileSync(path.join(docsDir, 'index.html'), indexHtml, 'utf8');
 
 // Rewrite public/js/app.js links for static / Capacitor subpath compatibility
@@ -1154,8 +1227,8 @@ fs.writeFileSync(path.join(docsDir, 'portfolio.html'), buildPortfolioHtml(), 'ut
 fs.writeFileSync(path.join(docsDir, 'cv.html'), buildCvHtml(), 'utf8');
 
 // Relative Service Worker
-fs.writeFileSync(path.join(docsDir, 'sw.js'), `const CACHE_NAME = 'masarak-pages-v2';
-const ASSETS = ['./', './index.html', './portfolio.html', './cv.html', './css/app.css', './js/qr-browser.js', './js/local-api.js', './js/app.js', './manifest.json', './icons/icon.svg'];
+fs.writeFileSync(path.join(docsDir, 'sw.js'), `const CACHE_NAME = 'masarak-pages-v3';
+const ASSETS = ['./', './index.html', './portfolio.html', './cv.html', './css/app.css', './js/supabase-config.js', './js/cloud-sync.js', './js/qr-browser.js', './js/local-api.js', './js/app.js', './manifest.json', './icons/icon.svg'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => { if (e.request.method !== 'GET') return; if (!e.request.url.startsWith(self.location.origin)) return; e.respondWith(fetch(e.request).then((r) => { const c = r.clone(); caches.open(CACHE_NAME).then((ca) => ca.put(e.request, c)).catch(() => {}); return r; }).catch(() => caches.match(e.request))); });

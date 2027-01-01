@@ -57,15 +57,32 @@
       <a href="./index.html" style="color:var(--brand);font-weight:700;text-decoration:none;"><span data-lang="ar">ابدأ مسارك الآن</span><span data-lang="en">Start your path</span></a>
     </footer>
   </div>
+  <script src="./js/supabase-config.js"></script>
+  <script src="./js/cloud-sync.js"></script>
   <script src="./js/qr-browser.js"></script>
   <script src="./js/local-api.js"></script>
   <script>
-  (function(){
+  (async function(){
     var esc=function(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');};
     var store=window.MasarakStore.loadStore();
+    var params=new URLSearchParams(window.location.search);
+    var uname=(params.get('u')||'mazen').toLowerCase();
     var snap=window.MasarakStore.decodePortfolioHash();
+    var cloudData=null;
+    if(!snap && window.MasarakCloud && window.MasarakCloud.isEnabled()){
+      cloudData=await window.MasarakCloud.fetchPublicPortfolio(uname);
+    }
     var user, track, projects;
-    if(snap){
+    if(cloudData && cloudData.profile){
+      var cp=cloudData.profile;
+      user={id:-2,name:cp.name,name_en:cp.name_en||cp.name,username:cp.username,email:'',headline_ar:cp.headline_ar||'',headline_en:cp.headline_en||cp.headline_ar||'',bio_ar:cp.bio_ar||'',bio_en:cp.bio_en||cp.bio_ar||'',github_url:cp.github_url||'',linkedin_url:cp.linkedin_url||''};
+      track=store.tracks.find(function(t){return t.slug===cp.active_track_slug;})||{name_ar:'',name_en:''};
+      document.getElementById('cvLink').href='./cv.html?u='+encodeURIComponent(user.username);
+      projects=(cloudData.projects||[]).map(function(x){
+        var ctr=store.tracks.find(function(t){return t.slug===x.track_slug;})||{};
+        return {custom_title_ar:x.title_ar,custom_title_en:x.title_en,track_name_ar:ctr.name_ar||'',track_name_en:ctr.name_en||'',case_study_ar:x.case_study_ar,case_study_en:x.case_study_en,tech_stack:x.tech_stack||[],cv_bullets_ar:x.cv_bullets_ar||[],cv_bullets_en:x.cv_bullets_en||[],github_url:x.github_url||'',demo_url:x.demo_url||'',cover_image:x.cover_image||''};
+      });
+    } else if(snap){
       var su=snap.u;
       user={id:-1,name:su.n,name_en:su.ne||su.n,username:su.un||'user',email:su.em||'',headline_ar:su.ha||'',headline_en:su.he||su.ha||'',bio_ar:su.ba||'',bio_en:su.be||su.ba||'',github_url:su.gh||'',linkedin_url:su.li||''};
       track={name_ar:su.ta||'',name_en:su.te||''};
