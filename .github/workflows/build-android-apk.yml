@@ -34,7 +34,7 @@ jobs:
       - name: Install SVG renderer (librsvg2-bin)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq librsvg2-bin
 
-      - name: Build Branded Capacitor Android App (v2.2.0)
+      - name: Build Branded Capacitor Android App (v2.3.0)
         run: |
           mkdir -p /tmp/masarak-android/www /tmp/masarak-android/assets
           cp -r docs/* /tmp/masarak-android/www/
@@ -81,8 +81,8 @@ jobs:
 
           npx cap add android
           npx @capacitor/assets generate --android --iconBackgroundColor '#4D2C87' --splashBackgroundColor '#4D2C87'
-          sed -i 's/versionCode 1/versionCode 3/' android/app/build.gradle
-          sed -i 's/versionName "1.0"/versionName "2.2.0"/' android/app/build.gradle
+          sed -i 's/versionCode 1/versionCode 4/' android/app/build.gradle
+          sed -i 's/versionName "1.0"/versionName "2.3.0"/' android/app/build.gradle
           npx cap sync android
           echo "sdk.dir=${ANDROID_HOME}" > android/local.properties
 
@@ -99,15 +99,15 @@ jobs:
           name: masarak-android-apk
           path: /tmp/masarak-android/masarak-android.apk
 
-      - name: Publish GitHub Release (v2.2.0)
+      - name: Publish GitHub Release (v2.3.0)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v2.2.0 >/dev/null 2>&1; then
-            gh release upload v2.2.0 /tmp/masarak-android/masarak-android.apk --clobber
+          if gh release view v2.3.0 >/dev/null 2>&1; then
+            gh release upload v2.3.0 /tmp/masarak-android/masarak-android.apk --clobber
           else
-            gh release create v2.2.0 /tmp/masarak-android/masarak-android.apk \
-              --title "Masarak v2.2.0 — Android APK" \
-              --notes "تطبيق مسارك للأندرويد v2.2.0 — جاهز للربط السحابي (Supabase)، أيقونة رسمية، شاشة ترحيب، دعم زر الرجوع، والعمل حتى بدون إنترنت." \
+            gh release create v2.3.0 /tmp/masarak-android/masarak-android.apk \
+              --title "Masarak v2.3.0 — Cloud Sync & Android APK" \
+              --notes "تطبيق مسارك للأندرويد v2.3.0 — متصل مباشرةً بقاعدة بيانات Supabase السحابية، مزامنة الحسابات والمشاريع والمهام بين الأجهزة، وروابط معرض أعمال عامة حية لكل مستخدم." \
               --latest
           fi

@@ -1879,7 +1879,7 @@
         saveAuth(data);
         state.selectedTrackId = data.user.active_track_id;
         showAppShell();
-        toast('تم إنشاء حسابك بنجاح', 'success');
+        toast(data.cloud_notice_ar || 'تم إنشاء حسابك بنجاح', data.cloud_notice_ar ? 'info' : 'success');
         await navigate('dashboard');
       } catch (err) {
         toast(err.message, 'error');

@@ -1,4 +1,4 @@
-/* Masarak v2.2 — Lightweight Zero-Dependency Supabase Cloud Sync Engine */
+/* Masarak v2.3 — Zero-Dependency Supabase Cloud Sync Engine */
 (function (global) {
   'use strict';
 
@@ -55,13 +55,63 @@
     } catch (e) {}
   }
 
+  function storeAuthPayload(data) {
+    if (!data || !data.access_token || !data.user) return null;
+    var expiresAt = data.expires_at
+      ? Number(data.expires_at) * 1000
+      : Date.now() + (Number(data.expires_in || 3600) * 1000);
+    var sess = {
+      access_token: data.access_token,
+      refresh_token: data.refresh_token || '',
+      expires_at: expiresAt,
+      user_id: data.user.id,
+      email: data.user.email || '',
+    };
+    saveCloudSession(sess);
+    return sess;
+  }
+
   function restHeaders(cfg, bearer) {
     var h = {
       'Content-Type': 'application/json',
       apikey: cfg.anonKey,
-      Authorization: 'Bearer ' + (bearer || cfg.anonKey),
     };
+    if (bearer) {
+      h.Authorization = 'Bearer ' + bearer;
+    } else if (cfg.anonKey && cfg.anonKey.indexOf('eyJ') === 0) {
+      h.Authorization = 'Bearer ' + cfg.anonKey;
+    }
     return h;
+  }
+
+  async function ensureValidSession() {
+    var cfg = getConfig();
+    var sess = getCloudSession();
+    if (!cfg.url || !cfg.anonKey || !sess || !sess.access_token || !sess.user_id) return null;
+    if (sess.expires_at && sess.expires_at - Date.now() < 60000 && sess.refresh_token) {
+      try {
+        var res = await fetch(cfg.url + '/auth/v1/token?grant_type=refresh_token', {
+          method: 'POST',
+          headers: restHeaders(cfg),
+          body: JSON.stringify({ refresh_token: sess.refresh_token }),
+        });
+        if (res.ok) {
+          var data = await res.json();
+          var refreshed = storeAuthPayload(data);
+          if (refreshed) return refreshed;
+        }
+      } catch (e) {}
+    }
+    return sess;
+  }
+
+  function translateAuthError(msg) {
+    var m = String(msg || '').toLowerCase();
+    if (m.indexOf('email not confirmed') !== -1) return 'يرجى تأكيد بريدك الإلكتروني أولاً لتفعيل المزامنة السحابية.';
+    if (m.indexOf('invalid login') !== -1) return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
+    if (m.indexOf('already registered') !== -1 || m.indexOf('already exists') !== -1) return 'هذا البريد الإلكتروني مسجل مسبقاً في السحابة.';
+    if (m.indexOf('password') !== -1) return 'كلمة المرور يجب أن تكون 6 أحرف على الأقل.';
+    return msg || 'تعذر الاتصال بخدمة الحسابات السحابية.';
   }
 
   async function testConnection(override) {
@@ -80,7 +130,7 @@
       });
       if (res.ok) return { ok: true, tables_ready: true, message_ar: 'تم الاتصال بـ Supabase بنجاح وجداول مسارك جاهزة ✓' };
       if (res.status === 404) return { ok: true, tables_ready: false, message_ar: 'الاتصال نجح، لكن الجداول غير موجودة بعد — نفّذ SUPABASE-SETUP.sql في SQL Editor.' };
-      if (res.status === 401 || res.status === 403) return { ok: false, tables_ready: false, message_ar: 'تم رفض المفتاح — تأكد من نسخ مفتاح anon public الصحيح.' };
+      if (res.status === 401 || res.status === 403) return { ok: false, tables_ready: false, message_ar: 'تم رفض المفتاح — تأكد من نسخ مفتاح Publishable أو anon public الصحيح.' };
       return { ok: false, tables_ready: false, message_ar: 'استجابة غير متوقعة من Supabase (HTTP ' + res.status + ')' };
     } catch (err) {
       return { ok: false, tables_ready: false, message_ar: 'تعذر الاتصال: ' + (err && err.message ? err.message : 'network error') };
@@ -89,49 +139,82 @@
 
   async function signUp(email, password) {
     var cfg = getConfig();
-    if (!cfg.url || !cfg.anonKey) return null;
+    if (!cfg.url || !cfg.anonKey) return { ok: false, session: null, needs_confirmation: false, error_ar: 'السحابة غير مفعّلة.' };
     try {
       var res = await fetch(cfg.url + '/auth/v1/signup', {
         method: 'POST',
         headers: restHeaders(cfg),
         body: JSON.stringify({ email: email, password: password }),
       });
-      if (!res.ok) return null;
-      var data = await res.json();
-      if (data && data.access_token && data.user) {
-        saveCloudSession({ access_token: data.access_token, user_id: data.user.id });
-        return data;
+      var data = null;
+      try { data = await res.json(); } catch (e) {}
+      if (!res.ok) {
+        var errMsg = (data && (data.msg || data.error_description || data.error || data.message)) || '';
+        return { ok: false, session: null, needs_confirmation: false, error_ar: translateAuthError(errMsg) };
       }
-      return data;
-    } catch (e) { return null; }
+      if (data && data.access_token && data.user) {
+        var sess = storeAuthPayload(data);
+        return { ok: true, session: sess, needs_confirmation: false, error_ar: '' };
+      }
+      if (data && data.user && !data.access_token) {
+        return { ok: true, session: null, needs_confirmation: true, error_ar: '' };
+      }
+      return { ok: true, session: null, needs_confirmation: true, error_ar: '' };
+    } catch (e) {
+      return { ok: false, session: null, needs_confirmation: false, error_ar: 'تعذر الاتصال بالسحابة حالياً.' };
+    }
   }
 
   async function signIn(email, password) {
     var cfg = getConfig();
-    if (!cfg.url || !cfg.anonKey) return null;
+    if (!cfg.url || !cfg.anonKey) return { ok: false, session: null, error_ar: 'السحابة غير مفعّلة.' };
     try {
       var res = await fetch(cfg.url + '/auth/v1/token?grant_type=password', {
         method: 'POST',
         headers: restHeaders(cfg),
         body: JSON.stringify({ email: email, password: password }),
       });
-      if (!res.ok) return null;
-      var data = await res.json();
-      if (data && data.access_token && data.user) {
-        saveCloudSession({ access_token: data.access_token, user_id: data.user.id });
-        return data;
+      var data = null;
+      try { data = await res.json(); } catch (e) {}
+      if (!res.ok) {
+        var errMsg = (data && (data.msg || data.error_description || data.error || data.message)) || '';
+        return { ok: false, session: null, error_ar: translateAuthError(errMsg) };
       }
-      return null;
-    } catch (e) { return null; }
+      var sess = storeAuthPayload(data);
+      if (sess) return { ok: true, session: sess, error_ar: '' };
+      return { ok: false, session: null, error_ar: 'تعذر إنشاء جلسة سحابية.' };
+    } catch (e) {
+      return { ok: false, session: null, error_ar: 'تعذر الاتصال بالسحابة حالياً.' };
+    }
   }
 
   function signOut() {
     saveCloudSession(null);
   }
 
+  async function pullUserData() {
+    var cfg = getConfig();
+    var sess = await ensureValidSession();
+    if (!cfg.url || !cfg.anonKey || !sess || !sess.access_token || !sess.user_id) return null;
+    try {
+      var hdrs = restHeaders(cfg, sess.access_token);
+      var uid = encodeURIComponent(sess.user_id);
+      var results = await Promise.all([
+        fetch(cfg.url + '/rest/v1/profiles?id=eq.' + uid + '&limit=1', { headers: hdrs }).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }),
+        fetch(cfg.url + '/rest/v1/public_projects?user_id=eq.' + uid + '&order=updated_at.desc', { headers: hdrs }).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }),
+        fetch(cfg.url + '/rest/v1/task_progress?user_id=eq.' + uid, { headers: hdrs }).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }),
+      ]);
+      return {
+        profile: Array.isArray(results[0]) && results[0].length ? results[0][0] : null,
+        projects: Array.isArray(results[1]) ? results[1] : [],
+        tasks: Array.isArray(results[2]) ? results[2] : [],
+      };
+    } catch (e) { return null; }
+  }
+
   async function syncProfile(user, trackSlug) {
     var cfg = getConfig();
-    var sess = getCloudSession();
+    var sess = await ensureValidSession();
     if (!cfg.url || !cfg.anonKey || !sess || !sess.access_token || !sess.user_id) return false;
     try {
       var res = await fetch(cfg.url + '/rest/v1/profiles?on_conflict=id', {
@@ -148,8 +231,10 @@
           bio_en: user.bio_en || '',
           github_url: user.github_url || '',
           linkedin_url: user.linkedin_url || '',
+          website_url: user.website_url || '',
           active_track_slug: trackSlug || 'ai-engineering',
           streak_count: user.streak_count || 0,
+          last_active_date: user.last_active_date || new Date().toISOString().slice(0, 10),
           theme_preference: user.theme_preference === 'dark' ? 'dark' : 'light',
           updated_at: new Date().toISOString(),
         }),
@@ -158,16 +243,18 @@
     } catch (e) { return false; }
   }
 
-  async function syncProject(project, trackSlug) {
+  async function syncProject(project, trackSlug, localKey) {
     var cfg = getConfig();
-    var sess = getCloudSession();
+    var sess = await ensureValidSession();
     if (!cfg.url || !cfg.anonKey || !sess || !sess.access_token || !sess.user_id) return false;
+    var key = localKey || (project.project_template_id ? 'tpl:' + project.project_template_id : 'custom:' + (project.id || Date.now()));
     try {
-      var res = await fetch(cfg.url + '/rest/v1/public_projects', {
+      var res = await fetch(cfg.url + '/rest/v1/public_projects?on_conflict=user_id,local_key', {
         method: 'POST',
-        headers: restHeaders(cfg, sess.access_token),
+        headers: Object.assign(restHeaders(cfg, sess.access_token), { Prefer: 'resolution=merge-duplicates' }),
         body: JSON.stringify({
           user_id: sess.user_id,
+          local_key: String(key),
           track_slug: trackSlug || 'ai-engineering',
           template_key: project.project_template_id ? String(project.project_template_id) : null,
           status: project.status === 'completed' ? 'completed' : 'in_progress',
@@ -185,6 +272,38 @@
           is_public: Boolean(project.is_public),
           verified_at: project.status === 'completed' ? (project.verified_at || new Date().toISOString()) : null,
           updated_at: new Date().toISOString(),
+        }),
+      });
+      return res.ok;
+    } catch (e) { return false; }
+  }
+
+  async function deleteProject(localKey) {
+    var cfg = getConfig();
+    var sess = await ensureValidSession();
+    if (!cfg.url || !cfg.anonKey || !sess || !sess.access_token || !sess.user_id || !localKey) return false;
+    try {
+      var res = await fetch(
+        cfg.url + '/rest/v1/public_projects?user_id=eq.' + encodeURIComponent(sess.user_id) + '&local_key=eq.' + encodeURIComponent(String(localKey)),
+        { method: 'DELETE', headers: restHeaders(cfg, sess.access_token) }
+      );
+      return res.ok;
+    } catch (e) { return false; }
+  }
+
+  async function syncTask(taskKey, isDone) {
+    var cfg = getConfig();
+    var sess = await ensureValidSession();
+    if (!cfg.url || !cfg.anonKey || !sess || !sess.access_token || !sess.user_id || !taskKey) return false;
+    try {
+      var res = await fetch(cfg.url + '/rest/v1/task_progress?on_conflict=user_id,task_key', {
+        method: 'POST',
+        headers: Object.assign(restHeaders(cfg, sess.access_token), { Prefer: 'resolution=merge-duplicates' }),
+        body: JSON.stringify({
+          user_id: sess.user_id,
+          task_key: String(taskKey),
+          is_done: Boolean(isDone),
+          completed_at: isDone ? new Date().toISOString() : null,
         }),
       });
       return res.ok;
@@ -219,12 +338,16 @@
     saveConfig: saveConfig,
     clearConfig: clearConfig,
     getCloudSession: getCloudSession,
+    ensureValidSession: ensureValidSession,
     testConnection: testConnection,
     signUp: signUp,
     signIn: signIn,
     signOut: signOut,
+    pullUserData: pullUserData,
     syncProfile: syncProfile,
     syncProject: syncProject,
+    deleteProject: deleteProject,
+    syncTask: syncTask,
     fetchPublicPortfolio: fetchPublicPortfolio,
   };
 })(window);
