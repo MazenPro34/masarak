@@ -1448,10 +1448,23 @@ function buildCvHtml() {
 }
 
 // Execute build
+function safeInlineJs(code) {
+  return String(code || '').replace(/<\/script/gi, '<\\/script');
+}
+function makeFontsNonBlocking(html) {
+  return html.replace(
+    /(<link[^>]+fonts\.googleapis\.com\/css2[^>]+rel="stylesheet")(\s*\/?>)/i,
+    '$1 media="print" onload="this.media=\'all\'"$2'
+  );
+}
+
 rmDir(docsDir);
 ensureDir(path.join(docsDir, 'css'));
 ensureDir(path.join(docsDir, 'js'));
 ensureDir(path.join(docsDir, 'icons'));
+
+const cssText = fs.readFileSync(path.join(publicDir, 'css', 'app.css'), 'utf8');
+const iconSvgBase64 = 'data:image/svg+xml;base64,' + fs.readFileSync(path.join(publicDir, 'icons', 'icon.svg')).toString('base64');
 
 fs.copyFileSync(path.join(publicDir, 'css', 'app.css'), path.join(docsDir, 'css', 'app.css'));
 copyDir(path.join(publicDir, 'icons'), path.join(docsDir, 'icons'));
@@ -1464,22 +1477,16 @@ manifest.icons = [{ src: './icons/icon.svg', sizes: 'any', type: 'image/svg+xml'
 fs.writeFileSync(path.join(docsDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
 
 // Offline QR bundle + Supabase Cloud Sync + Local API
-fs.copyFileSync(path.join(publicDir, 'js', 'supabase-config.js'), path.join(docsDir, 'js', 'supabase-config.js'));
-fs.copyFileSync(path.join(publicDir, 'js', 'cloud-sync.js'), path.join(docsDir, 'js', 'cloud-sync.js'));
-fs.writeFileSync(path.join(docsDir, 'js', 'qr-browser.js'), buildQrBrowserBundle(), 'utf8');
+const sbConfigJs = fs.readFileSync(path.join(publicDir, 'js', 'supabase-config.js'), 'utf8');
+const cloudSyncJs = fs.readFileSync(path.join(publicDir, 'js', 'cloud-sync.js'), 'utf8');
+const qrBrowserJs = buildQrBrowserBundle();
 const snapshot = extractSeedSnapshot();
-fs.writeFileSync(path.join(docsDir, 'js', 'local-api.js'), buildLocalApiScript(snapshot), 'utf8');
+const localApiJs = buildLocalApiScript(snapshot);
 
-// Rewrite public/index.html for relative paths + cloud-sync + local-api
-let indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
-indexHtml = indexHtml
-  .replaceAll('href="/manifest.json"', 'href="./manifest.json"')
-  .replaceAll('href="/icons/icon.svg"', 'href="./icons/icon.svg"')
-  .replaceAll('src="/icons/icon.svg"', 'src="./icons/icon.svg"')
-  .replaceAll('href="/css/app.css"', 'href="./css/app.css"')
-  .replaceAll('href="/@mazen"', 'href="./portfolio.html?u=mazen"')
-  .replace('<script src="/js/app.js"></script>', '<script src="./js/supabase-config.js"></script>\n  <script src="./js/cloud-sync.js"></script>\n  <script src="./js/qr-browser.js"></script>\n  <script src="./js/local-api.js"></script>\n  <script src="./js/app.js"></script>');
-fs.writeFileSync(path.join(docsDir, 'index.html'), indexHtml, 'utf8');
+fs.writeFileSync(path.join(docsDir, 'js', 'supabase-config.js'), sbConfigJs, 'utf8');
+fs.writeFileSync(path.join(docsDir, 'js', 'cloud-sync.js'), cloudSyncJs, 'utf8');
+fs.writeFileSync(path.join(docsDir, 'js', 'qr-browser.js'), qrBrowserJs, 'utf8');
+fs.writeFileSync(path.join(docsDir, 'js', 'local-api.js'), localApiJs, 'utf8');
 
 // Rewrite public/js/app.js links for static / Capacitor subpath compatibility
 let appJs = fs.readFileSync(path.join(publicDir, 'js', 'app.js'), 'utf8');
@@ -1495,16 +1502,41 @@ appJs = appJs
   .replaceAll('`${window.location.origin}/@${state.user.username}`', 'window.MasarakStore.portfolioUrlFor(state.user.username)');
 fs.writeFileSync(path.join(docsDir, 'js', 'app.js'), appJs, 'utf8');
 
-// Static Portfolio & ATS CV pages
-fs.writeFileSync(path.join(docsDir, 'portfolio.html'), buildPortfolioHtml(), 'utf8');
-fs.writeFileSync(path.join(docsDir, 'cv.html'), buildCvHtml(), 'utf8');
+const sharedInlineScripts = [
+  `<script>\n${safeInlineJs(sbConfigJs)}\n</script>`,
+  `<script>\n${safeInlineJs(cloudSyncJs)}\n</script>`,
+  `<script>\n${safeInlineJs(qrBrowserJs)}\n</script>`,
+  `<script>\n${safeInlineJs(localApiJs)}\n</script>`,
+].join('\n  ');
 
-// Relative Service Worker
-fs.writeFileSync(path.join(docsDir, 'sw.js'), `const CACHE_NAME = 'masarak-pages-v6';
-const ASSETS = ['./', './index.html', './portfolio.html', './cv.html', './css/app.css', './js/supabase-config.js', './js/cloud-sync.js', './js/qr-browser.js', './js/local-api.js', './js/app.js', './manifest.json', './icons/icon.svg'];
+// Rewrite public/index.html into 100% self-contained single-request page
+let indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
+indexHtml = makeFontsNonBlocking(indexHtml)
+  .replaceAll('href="/manifest.json"', 'href="./manifest.json"')
+  .replaceAll('href="/icons/icon.svg"', `href="${iconSvgBase64}"`)
+  .replaceAll('src="/icons/icon.svg"', `src="${iconSvgBase64}"`)
+  .replace('<link rel="stylesheet" href="/css/app.css" />', () => `<style>\n${cssText}\n</style>`)
+  .replaceAll('href="/@mazen"', 'href="./portfolio.html?u=mazen"')
+  .replace('<script src="/js/app.js"></script>', () => `${sharedInlineScripts}\n  <script>\n${safeInlineJs(appJs)}\n</script>`);
+fs.writeFileSync(path.join(docsDir, 'index.html'), indexHtml, 'utf8');
+
+// Static Portfolio & ATS CV pages (also self-contained single-request)
+const sharedScriptTags = `<script src="./js/supabase-config.js"></script>\n  <script src="./js/cloud-sync.js"></script>\n  <script src="./js/qr-browser.js"></script>\n  <script src="./js/local-api.js"></script>`;
+const portfolioHtml = makeFontsNonBlocking(buildPortfolioHtml())
+  .replaceAll('./icons/icon.svg', iconSvgBase64)
+  .replace(sharedScriptTags, () => sharedInlineScripts);
+const cvHtml = makeFontsNonBlocking(buildCvHtml())
+  .replaceAll('./icons/icon.svg', iconSvgBase64)
+  .replace(sharedScriptTags, () => sharedInlineScripts);
+fs.writeFileSync(path.join(docsDir, 'portfolio.html'), portfolioHtml, 'utf8');
+fs.writeFileSync(path.join(docsDir, 'cv.html'), cvHtml, 'utf8');
+
+// Relative Service Worker (v7: caches single-request HTMLs safely on r.ok only)
+fs.writeFileSync(path.join(docsDir, 'sw.js'), `const CACHE_NAME = 'masarak-pages-v7';
+const ASSETS = ['./', './index.html', './portfolio.html', './cv.html', './manifest.json'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
-self.addEventListener('fetch', (e) => { if (e.request.method !== 'GET') return; if (!e.request.url.startsWith(self.location.origin)) return; e.respondWith(fetch(e.request).then((r) => { const c = r.clone(); caches.open(CACHE_NAME).then((ca) => ca.put(e.request, c)).catch(() => {}); return r; }).catch(() => caches.match(e.request))); });
+self.addEventListener('fetch', (e) => { if (e.request.method !== 'GET') return; if (!e.request.url.startsWith(self.location.origin)) return; e.respondWith(fetch(e.request).then((r) => { if (r && r.ok) { const c = r.clone(); caches.open(CACHE_NAME).then((ca) => ca.put(e.request, c)).catch(() => {}); } return r; }).catch(() => caches.match(e.request))); });
 `, 'utf8');
 
-console.log('Static docs/ build complete! Files:', fs.readdirSync(docsDir));
+console.log('Static docs/ self-contained build complete! Files:', fs.readdirSync(docsDir));
