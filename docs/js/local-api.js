@@ -74,7 +74,7 @@
         return window.location.origin + p;
       }
     } catch (e) {}
-    return 'https://mazenpro34.github.io/masarak/';
+    return 'https://masarak-app-82kh.netlify.app/';
   }
   function utf8ToBase64Url(str) {
     try {
@@ -593,7 +593,7 @@
     var m;
 
     if (pathname === '/api/health') {
-      return makeJsonResponse({ ok: true, service: 'masarak-static', version: '2.4.0' });
+      return makeJsonResponse({ ok: true, service: 'masarak-static', version: '2.5.0' });
     }
     if (pathname === '/api/auth/demo' && method === 'POST') {
       var du = store.users.find(function (u) { return u.username === 'mazen'; }) || store.users[0];

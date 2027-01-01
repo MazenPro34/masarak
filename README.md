@@ -1,12 +1,12 @@
-# مسارك — Masarak v2.4
+# مسارك — Masarak v2.5
 
-منصة وتطبيق أندرويد وويب تقدمي (**PWA**) يساعد طلاب وخريجي تقنية المعلومات على تجاوز التشتت وبناء معرض أعمال احترافي موثّق عبر مشاريع عملية متدرجة، متصل بقاعدة بيانات سحابية حقيقية على **Supabase PostgreSQL + RLS**.
+منصة وتطبيق أندرويد وويب تقدمي (**PWA**) يساعد طلاب وخريجي تقنية المعلومات على تجاوز التشتت وبناء معرض أعمال احترافي موثّق عبر مشاريع عملية متدرجة، مستضاف بسرعة عالية على **Netlify** ومتصل بقاعدة بيانات سحابية حقيقية على **Supabase PostgreSQL + RLS**.
 
 ## الروابط المباشرة
-- **التطبيق الدائم على الويب (24/7):** [https://mazenpro34.github.io/masarak/](https://mazenpro34.github.io/masarak/)
-- **تحميل تطبيق الأندرويد المباشر (APK v2.4.0):** [https://github.com/MazenPro34/masarak/releases/latest/download/masarak-android.apk](https://github.com/MazenPro34/masarak/releases/latest/download/masarak-android.apk)
-- **معرض الأعمال النموذجي:** [https://mazenpro34.github.io/masarak/portfolio.html](https://mazenpro34.github.io/masarak/portfolio.html)
-- **السيرة الذاتية (`ATS CV`):** [https://mazenpro34.github.io/masarak/cv.html](https://mazenpro34.github.io/masarak/cv.html)
+- **التطبيق الدائم السريع على الويب (Netlify 24/7):** [https://masarak-app-82kh.netlify.app/](https://masarak-app-82kh.netlify.app/)
+- **تحميل تطبيق الأندرويد المباشر (APK v2.5.0):** [https://github.com/MazenPro34/masarak/releases/latest/download/masarak-android.apk](https://github.com/MazenPro34/masarak/releases/latest/download/masarak-android.apk)
+- **معرض الأعمال النموذجي:** [https://masarak-app-82kh.netlify.app/portfolio.html](https://masarak-app-82kh.netlify.app/portfolio.html)
+- **السيرة الذاتية (`ATS CV`):** [https://masarak-app-82kh.netlify.app/cv.html](https://masarak-app-82kh.netlify.app/cv.html)
 
 ---
 

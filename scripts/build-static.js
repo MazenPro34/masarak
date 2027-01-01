@@ -220,7 +220,7 @@ function buildLocalApiScript(seedSnapshot) {
         return window.location.origin + p;
       }
     } catch (e) {}
-    return 'https://mazenpro34.github.io/masarak/';
+    return 'https://masarak-app-82kh.netlify.app/';
   }
   function utf8ToBase64Url(str) {
     try {
@@ -739,7 +739,7 @@ function buildLocalApiScript(seedSnapshot) {
     var m;
 
     if (pathname === '/api/health') {
-      return makeJsonResponse({ ok: true, service: 'masarak-static', version: '2.4.0' });
+      return makeJsonResponse({ ok: true, service: 'masarak-static', version: '2.5.0' });
     }
     if (pathname === '/api/auth/demo' && method === 'POST') {
       var du = store.users.find(function (u) { return u.username === 'mazen'; }) || store.users[0];
@@ -1500,7 +1500,7 @@ fs.writeFileSync(path.join(docsDir, 'portfolio.html'), buildPortfolioHtml(), 'ut
 fs.writeFileSync(path.join(docsDir, 'cv.html'), buildCvHtml(), 'utf8');
 
 // Relative Service Worker
-fs.writeFileSync(path.join(docsDir, 'sw.js'), `const CACHE_NAME = 'masarak-pages-v5';
+fs.writeFileSync(path.join(docsDir, 'sw.js'), `const CACHE_NAME = 'masarak-pages-v6';
 const ASSETS = ['./', './index.html', './portfolio.html', './cv.html', './css/app.css', './js/supabase-config.js', './js/cloud-sync.js', './js/qr-browser.js', './js/local-api.js', './js/app.js', './manifest.json', './icons/icon.svg'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

@@ -9,3 +9,4 @@ public/phone-qr.png
 public/wifi-qr.png
 .env
 *.log
+.netlify

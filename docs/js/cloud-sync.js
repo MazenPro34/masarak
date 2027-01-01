@@ -141,7 +141,7 @@
     var cfg = getConfig();
     if (!cfg.url || !cfg.anonKey) return { ok: false, session: null, needs_confirmation: false, error_ar: 'السحابة غير مفعّلة.' };
     try {
-      var res = await fetch(cfg.url + '/auth/v1/signup?redirect_to=' + encodeURIComponent('https://mazenpro34.github.io/masarak/'), {
+      var res = await fetch(cfg.url + '/auth/v1/signup?redirect_to=' + encodeURIComponent('https://masarak-app-82kh.netlify.app/'), {
         method: 'POST',
         headers: restHeaders(cfg),
         body: JSON.stringify({ email: email, password: password }),
