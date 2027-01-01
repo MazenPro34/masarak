@@ -1911,6 +1911,45 @@ a { color: inherit; }
   font-weight: 700;
 }
 
+/* Developer Copyright & Contact Footer on Login Screen */
+.auth-dev-footer {
+  margin-top: 16px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  line-height: 1.7;
+  position: relative;
+  z-index: 2;
+}
+.auth-dev-copy strong {
+  color: var(--ink-secondary);
+  font-weight: 800;
+}
+.auth-dev-links {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+.auth-dev-phone,
+.auth-dev-action {
+  color: var(--brand-icon);
+  font-weight: 700;
+  text-decoration: none;
+  transition: opacity 0.14s ease;
+}
+.auth-dev-phone:hover,
+.auth-dev-action:hover {
+  opacity: 0.78;
+  text-decoration: underline;
+}
+.auth-dev-sep {
+  color: var(--gold);
+  font-weight: 900;
+}
+
 </style>
 </head>
 <body>
@@ -2012,6 +2051,18 @@ a { color: inherit; }
         <span class="gold-dot" aria-hidden="true"></span>
         <button type="button" class="auth-footer-pill" id="openAboutInfoBtn">عن مسارك</button>
       </div>
+
+      <!-- Developer Copyright & Contact Footer -->
+      <footer class="auth-dev-footer">
+        <div class="auth-dev-copy">جميع الحقوق محفوظة © <strong class="ltr">Developer Mazen Awad</strong></div>
+        <div class="auth-dev-links">
+          <a href="https://wa.me/967772420650" target="_blank" rel="noopener" class="auth-dev-phone ltr">+967 772 420 650</a>
+          <span class="auth-dev-sep" aria-hidden="true">·</span>
+          <a href="https://wa.me/967772420650" target="_blank" rel="noopener" class="auth-dev-action">واتساب</a>
+          <span class="auth-dev-sep" aria-hidden="true">·</span>
+          <a href="tel:+967772420650" class="auth-dev-action">اتصال</a>
+        </div>
+      </footer>
     </div>
   </section>
 
@@ -8673,6 +8724,10 @@ global.MasarakQR={
         <p style="margin:0 0 14px;">
           اختر مساراً واحداً، نفّذ مشاريعه خطوة بخطوة، وشارك رابط معرضك مع الشركات بالعربية والإنجليزية مع رمز QR وإمكانية الحفظ بصيغة PDF.
         </p>
+        <div style="margin:0 0 14px;padding:10px 12px;border-radius:12px;background:var(--lavender);font-size:12.5px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <span>تطوير: <strong class="ltr">Developer Mazen Awad</strong></span>
+          <a href="https://wa.me/967772420650" target="_blank" rel="noopener" class="ltr" style="color:var(--brand-icon);font-weight:800;text-decoration:none;">+967 772 420 650</a>
+        </div>
         <a href="https://github.com/MazenPro34/masarak/releases/latest/download/masarak-android.apk" target="_blank" rel="noopener" class="btn btn-primary btn-block">
           تحميل تطبيق الأندرويد (APK)
         </a>

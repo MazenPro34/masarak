@@ -1896,3 +1896,42 @@ a { color: inherit; }
   font-size: 11.5px;
   font-weight: 700;
 }
+
+/* Developer Copyright & Contact Footer on Login Screen */
+.auth-dev-footer {
+  margin-top: 16px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  line-height: 1.7;
+  position: relative;
+  z-index: 2;
+}
+.auth-dev-copy strong {
+  color: var(--ink-secondary);
+  font-weight: 800;
+}
+.auth-dev-links {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+.auth-dev-phone,
+.auth-dev-action {
+  color: var(--brand-icon);
+  font-weight: 700;
+  text-decoration: none;
+  transition: opacity 0.14s ease;
+}
+.auth-dev-phone:hover,
+.auth-dev-action:hover {
+  opacity: 0.78;
+  text-decoration: underline;
+}
+.auth-dev-sep {
+  color: var(--gold);
+  font-weight: 900;
+}

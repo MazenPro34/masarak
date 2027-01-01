@@ -34,7 +34,7 @@ jobs:
       - name: Install SVG renderer (librsvg2-bin)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq librsvg2-bin
 
-      - name: Build Branded Capacitor Android App (v3.0.0)
+      - name: Build Branded Capacitor Android App (v3.0.1)
         run: |
           mkdir -p /tmp/masarak-android/www /tmp/masarak-android/assets
           cp -r docs/* /tmp/masarak-android/www/
@@ -81,8 +81,8 @@ jobs:
 
           npx cap add android
           npx @capacitor/assets generate --android --iconBackgroundColor '#4D2C87' --splashBackgroundColor '#4D2C87'
-          sed -i 's/versionCode 1/versionCode 7/' android/app/build.gradle
-          sed -i 's/versionName "1.0"/versionName "3.0.0"/' android/app/build.gradle
+          sed -i 's/versionCode 1/versionCode 8/' android/app/build.gradle
+          sed -i 's/versionName "1.0"/versionName "3.0.1"/' android/app/build.gradle
           npx cap sync android
           echo "sdk.dir=${ANDROID_HOME}" > android/local.properties
 
@@ -99,15 +99,15 @@ jobs:
           name: masarak-android-apk
           path: /tmp/masarak-android/masarak-android.apk
 
-      - name: Publish GitHub Release (v3.0.0)
+      - name: Publish GitHub Release (v3.0.1)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v3.0.0 >/dev/null 2>&1; then
-            gh release upload v3.0.0 /tmp/masarak-android/masarak-android.apk --clobber
+          if gh release view v3.0.1 >/dev/null 2>&1; then
+            gh release upload v3.0.1 /tmp/masarak-android/masarak-android.apk --clobber
           else
-            gh release create v3.0.0 /tmp/masarak-android/masarak-android.apk \
-              --title "Masarak v3.0.0 — AI Mentor, Certificates & Analytics" \
-              --notes "تطبيق مسارك للأندرويد v3.0.0 — المرشد الذكي (README.md + مقابلة تقنية)، شهادات إنجاز موثّقة بـ QR، عدّاد زيارات حي عبر Supabase، ورابط ويب رسمي سريع على masarak-pro.netlify.app." \
+            gh release create v3.0.1 /tmp/masarak-android/masarak-android.apk \
+              --title "Masarak v3.0.1 — Developer Credits & Contact" \
+              --notes "تطبيق مسارك للأندرويد v3.0.1 — إضافة حقوق المطوّر Developer Mazen Awad وروابط التواصل المباشر (واتساب واتصال) أسفل شاشة الدخول وداخل نافذة عن مسارك." \
               --latest
           fi

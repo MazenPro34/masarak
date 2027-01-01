@@ -1,4 +1,4 @@
-const CACHE_NAME = 'masarak-v10';
+const CACHE_NAME = 'masarak-v11';
 const ASSETS = ['/', '/css/app.css', '/js/app.js', '/manifest.json', '/icons/icon.svg'];
 
 self.addEventListener('install', (event) => {

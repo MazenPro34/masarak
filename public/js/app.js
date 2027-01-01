@@ -2099,6 +2099,10 @@
         <p style="margin:0 0 14px;">
           اختر مساراً واحداً، نفّذ مشاريعه خطوة بخطوة، وشارك رابط معرضك مع الشركات بالعربية والإنجليزية مع رمز QR وإمكانية الحفظ بصيغة PDF.
         </p>
+        <div style="margin:0 0 14px;padding:10px 12px;border-radius:12px;background:var(--lavender);font-size:12.5px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <span>تطوير: <strong class="ltr">Developer Mazen Awad</strong></span>
+          <a href="https://wa.me/967772420650" target="_blank" rel="noopener" class="ltr" style="color:var(--brand-icon);font-weight:800;text-decoration:none;">+967 772 420 650</a>
+        </div>
         <a href="https://github.com/MazenPro34/masarak/releases/latest/download/masarak-android.apk" target="_blank" rel="noopener" class="btn btn-primary btn-block">
           تحميل تطبيق الأندرويد (APK)
         </a>
