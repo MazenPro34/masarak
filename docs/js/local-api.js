@@ -342,7 +342,7 @@
     var vbMatch = qrRaw.match(/viewBox="([^"]+)"/);
     var vb = vbMatch ? vbMatch[1] : '0 0 33 33';
     var issueDate = new Date().toISOString().slice(0, 10);
-    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="990" viewBox="0 0 1400 990">'
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="990" viewBox="0 0 1400 990" direction="ltr">'
       + '<rect width="1400" height="990" fill="#4D2C87"/>'
       + '<rect x="40" y="40" width="1320" height="910" rx="28" fill="#FFFFFF" stroke="#F5B818" stroke-width="6"/>'
       + '<rect x="64" y="64" width="1272" height="862" rx="18" fill="none" stroke="#DDD6EB" stroke-width="2.5"/>'
@@ -361,10 +361,10 @@
       + '<text x="700" y="742" text-anchor="middle" fill="#15803D" font-family="Cairo, Segoe UI, sans-serif" font-size="22" font-weight="700">عدد المشاريع الموثّقة: ' + doneProjs + ' ✓</text>'
       + '<line x1="140" y1="784" x2="1260" y2="784" stroke="#EAE6F3" stroke-width="2"/>'
       + '<g transform="translate(140,806)"><rect width="104" height="104" rx="14" fill="#FFFFFF" stroke="#DDD6EB" stroke-width="2"/><svg x="8" y="8" width="88" height="88" viewBox="' + escXml(vb) + '">' + qrInner + '</svg></g>'
-      + '<text x="268" y="850" fill="#231936" font-family="Cairo, Segoe UI, sans-serif" font-size="20" font-weight="800">رمز التحقق من الشهادة</text>'
-      + '<text x="268" y="884" fill="#4D2C87" font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="18" font-weight="700">' + escXml(code) + '</text>'
-      + '<text x="1260" y="846" text-anchor="end" fill="#231936" font-family="Cairo, Segoe UI, sans-serif" font-size="24" font-weight="800">منصة مسارك — Masarak</text>'
-      + '<text x="1260" y="884" text-anchor="end" fill="#6E6880" font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="18" font-weight="600">تاريخ الإصدار: ' + escXml(issueDate) + ' · @' + escXml(user.username) + '</text>'
+      + '<text x="268" y="850" text-anchor="start" fill="#231936" font-family="Cairo, Segoe UI, sans-serif" font-size="20" font-weight="800">رمز التحقق من الشهادة</text>'
+      + '<text x="268" y="884" text-anchor="start" fill="#4D2C87" font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="18" font-weight="700">' + escXml(code) + '</text>'
+      + '<text x="1240" y="846" text-anchor="end" fill="#231936" font-family="Cairo, Segoe UI, sans-serif" font-size="24" font-weight="800">منصة مسارك — Masarak</text>'
+      + '<text x="1240" y="884" text-anchor="end" fill="#6E6880" font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="18" font-weight="600">تاريخ الإصدار: ' + escXml(issueDate) + ' · @' + escXml(user.username) + '</text>'
       + '</svg>';
     return { svg: svg, verify_url: portfolioUrl, code: code, track_name_ar: trackAr };
   }

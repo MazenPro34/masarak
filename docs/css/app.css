@@ -1394,8 +1394,8 @@ a { color: inherit; }
 .track-tile {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px;
+  gap: 8px;
+  padding: 10px;
   border-radius: 15px;
   border: 1.5px solid var(--border);
   background: var(--surface);
@@ -1428,13 +1428,10 @@ a { color: inherit; }
 .track-tile-body { min-width: 0; flex: 1; }
 .track-tile-name {
   display: block;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 800;
   color: var(--ink);
   line-height: 1.25;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .track-tile-meta {
   display: block;
