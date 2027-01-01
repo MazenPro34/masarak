@@ -15,8 +15,9 @@
 ✅ صياغة احترافية للمشروع ونقاط السيرة الذاتية بالعربية والإنجليزية
 ✅ بطاقة إنجاز جاهزة للنشر على LinkedIn + صفحة معرض أعمال مع QR Code + سيرة ذاتية متوافقة مع ATS
 
-جرّب التطبيق الآن مجاناً على الويب أو الأندرويد:
-🔗 https://mazenpro34.github.io/masarak/
+جرّب التطبيق الآن مجاناً على الويب أو حمّل تطبيق الأندرويد:
+🌐 الويب: https://mazenpro34.github.io/masarak/
+📱 أندرويد (APK): https://github.com/MazenPro34/masarak/releases/latest/download/masarak-android.apk
 
 يسعدني جداً سماع رأيكم وملاحظاتكم لتطوير النسخة القادمة!
 
@@ -36,6 +37,7 @@ So I built **Masarak (مسارك)**, a focused mobile-first app that guides IT s
 - Available as a live web app + offline-capable Android APK
 
 Try it live: https://mazenpro34.github.io/masarak/
+Android APK: https://github.com/MazenPro34/masarak/releases/latest/download/masarak-android.apk
 
 Feedback from fellow developers, students, and hiring managers is always welcome!
 

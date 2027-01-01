@@ -3,6 +3,9 @@ name: Build Android APK (Masarak)
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -95,3 +98,16 @@ jobs:
         with:
           name: masarak-android-apk
           path: /tmp/masarak-android/masarak-android.apk
+
+      - name: Publish GitHub Release (v2.1.0)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view v2.1.0 >/dev/null 2>&1; then
+            gh release upload v2.1.0 /tmp/masarak-android/masarak-android.apk --clobber
+          else
+            gh release create v2.1.0 /tmp/masarak-android/masarak-android.apk \
+              --title "Masarak v2.1.0 — Android APK" \
+              --notes "تطبيق مسارك للأندرويد v2.1.0 — بأيقونة التطبيق الرسمية، شاشة الترحيب، دعم زر الرجوع، والعمل السريع حتى بدون إنترنت." \
+              --latest
+          fi

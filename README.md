@@ -1,13 +1,16 @@
-# مسارك — Masarak v2.0
+# مسارك — Masarak v2.1
 
-منصة وتطبيق ويب تقدمي (**PWA**) يساعد طلاب وخريجي تقنية المعلومات على تجاوز التشتت وبناء معرض أعمال احترافي موثّق عبر مشاريع عملية متدرجة.
+منصة وتطبيق أندرويد وويب تقدمي (**PWA**) يساعد طلاب وخريجي تقنية المعلومات على تجاوز التشتت وبناء معرض أعمال احترافي موثّق عبر مشاريع عملية متدرجة.
 
-## النشر السحابي السريع (24/7 HTTPS)
+## الروابط المباشرة
+- **التطبيق الدائم على الويب (24/7):** [https://mazenpro34.github.io/masarak/](https://mazenpro34.github.io/masarak/)
+- **تحميل تطبيق الأندرويد المباشر (APK):** [https://github.com/MazenPro34/masarak/releases/latest/download/masarak-android.apk](https://github.com/MazenPro34/masarak/releases/latest/download/masarak-android.apk)
+- **معرض الأعمال النموذجي:** [https://mazenpro34.github.io/masarak/portfolio.html](https://mazenpro34.github.io/masarak/portfolio.html)
+- **السيرة الذاتية (`ATS CV`):** [https://mazenpro34.github.io/masarak/cv.html](https://mazenpro34.github.io/masarak/cv.html)
+
+## النشر السحابي الاختياري (Backend API)
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/MazenPro34/masarak)
-
-أو افتح الرابط مباشرةً:
-`https://render.com/deploy?repo=https://github.com/MazenPro34/masarak`
 
 ---
 

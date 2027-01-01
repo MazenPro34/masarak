@@ -1679,9 +1679,12 @@
         <p style="margin:0 0 10px;">
           <strong>مسارك</strong> منصة عملية تساعد طلاب وخريجي تقنية المعلومات على تجاوز التشتت وبناء معرض أعمال احترافي موثّق.
         </p>
-        <p style="margin:0;">
+        <p style="margin:0 0 14px;">
           اختر مساراً واحداً، نفّذ مشاريعه خطوة بخطوة، وشارك رابط معرضك مع الشركات بالعربية والإنجليزية مع رمز QR وإمكانية الحفظ بصيغة PDF.
         </p>
+        <a href="https://github.com/MazenPro34/masarak/releases/latest/download/masarak-android.apk" target="_blank" rel="noopener" class="btn btn-primary btn-block">
+          تحميل تطبيق الأندرويد (APK)
+        </a>
       `;
     }
     modal.classList.remove('hidden');
