@@ -2106,6 +2106,9 @@
         <a href="https://github.com/MazenPro34/masarak/releases/latest/download/masarak-android.apk" target="_blank" rel="noopener" class="btn btn-primary btn-block">
           تحميل تطبيق الأندرويد (APK)
         </a>
+        <a href="https://mazen-apps-pro.netlify.app/" target="_blank" rel="noopener" class="btn btn-soft btn-block" style="margin-top:8px;">
+          المزيد من تطبيقاتي (Mazen Apps)
+        </a>
       `;
     }
     modal.classList.remove('hidden');
