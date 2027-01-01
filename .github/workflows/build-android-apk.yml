@@ -2,11 +2,6 @@ name: Build Android APK (Masarak)
 
 on:
   workflow_dispatch:
-    inputs:
-      app_url:
-        description: 'الرابط الدائم لتطبيق مسارك (HTTPS)'
-        required: true
-        default: 'https://masarak-app.onrender.com'
 
 jobs:
   build-apk:
@@ -29,30 +24,18 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Prepare Capacitor wrapper project
-        env:
-          APP_URL: ${{ github.event.inputs.app_url }}
+      - name: Build Capacitor Android App (Bundled Offline + Live APIs)
         run: |
           mkdir -p /tmp/masarak-android/www
+          cp -r docs/* /tmp/masarak-android/www/
           cd /tmp/masarak-android
-          npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
-          cat > www/index.html <<EOF
-          <!doctype html>
-          <html lang="ar" dir="rtl">
-          <head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${APP_URL}"></head>
-          <body>جاري فتح مسارك...</body>
-          </html>
-          EOF
-          cat > capacitor.config.json <<EOF
+          npm init -y >/dev/null
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 --no-audit --no-fund
+          cat > capacitor.config.json <<'EOF'
           {
             "appId": "app.masarak.portfolio",
             "appName": "مسارك",
             "webDir": "www",
-            "server": {
-              "url": "${APP_URL}",
-              "cleartext": false
-            },
             "android": {
               "backgroundColor": "#4D2C87"
             }
@@ -63,10 +46,13 @@ jobs:
 
       - name: Build Debug APK
         working-directory: /tmp/masarak-android/android
-        run: ./gradlew assembleDebug
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Rename and stage APK
+        run: cp /tmp/masarak-android/android/app/build/outputs/apk/debug/app-debug.apk /tmp/masarak-android/masarak-android.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: masarak-android-apk
-          path: /tmp/masarak-android/android/app/build/outputs/apk/debug/app-debug.apk
+          path: /tmp/masarak-android/masarak-android.apk

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>معرض الأعمال | مسارك</title>
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root { --bg:#F8F8FB;--surface:#FFFFFF;--lavender:#EFEAF7;--border:#EAE6F3;--border-strong:#DAD3E8;--ink:#231936;--ink-2:#6E6880;--muted:#938DA3;--brand:#4D2C87;--gold:#F5B818;--ok:#15803D;--ok-bg:#ECFDF3;--ok-bd:#C4F0D3; }
+    [data-theme="dark"] { --bg:#110F18;--surface:#1A1724;--lavender:#272138;--border:#2B253B;--border-strong:#3C3452;--ink:#F5F3FA;--ink-2:#AEA7C2;--muted:#7F7896;--brand:#C9B5F2;--ok:#4ADE80;--ok-bg:rgba(74,222,128,.12);--ok-bd:rgba(74,222,128,.3); }
+    *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font-family:'Cairo','Plus Jakarta Sans',system-ui,sans-serif;font-size:14px;line-height:1.7}
+    html[lang="en"] body{font-family:'Plus Jakarta Sans','Cairo',system-ui,sans-serif}
+    html[lang="ar"] [data-lang="en"]{display:none!important} html[lang="en"] [data-lang="ar"]{display:none!important}
+    .wrap{max-width:960px;margin:0 auto;padding:22px 16px 56px}
+    .topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:16px;margin-bottom:22px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+    .brand{display:inline-flex;align-items:center;gap:9px;text-decoration:none;color:var(--ink);font-weight:800;font-size:15px}
+    .brand img{width:28px;height:28px;border-radius:8px}
+    .controls{display:flex;gap:8px;flex-wrap:wrap}
+    .btn{height:36px;padding:0 13px;border-radius:10px;border:1px solid var(--border-strong);background:var(--surface);color:var(--ink);font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+    .btn-primary{background:#4D2C87;border-color:#4D2C87;color:#fff}
+    .grid{display:grid;grid-template-columns:1fr 220px;gap:16px;margin-bottom:22px}
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:22px}
+    .avatar{width:58px;height:58px;border-radius:18px;background:var(--lavender);color:var(--brand);display:grid;place-items:center;font-size:22px;font-weight:800;border:2px solid var(--border-strong);flex-shrink:0}
+    .qr-box{background:#fff;padding:8px;border-radius:12px;border:1px solid #EAE6F3;display:inline-flex}
+    .qr-box svg{width:136px;height:136px;display:block}
+    .chip-row{display:flex;flex-wrap:wrap;gap:6px}
+    .chip{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--lavender);color:var(--brand)}
+    .proj{background:var(--surface);border:1px solid var(--border);border-radius:18px;overflow:hidden;display:grid;grid-template-columns:280px 1fr;margin-bottom:16px}
+    .proj:not(:has(.cov)){grid-template-columns:1fr}
+    .cov img{width:100%;height:100%;object-fit:cover;display:block;min-height:180px}
+    .pbody{padding:20px;display:flex;flex-direction:column;gap:10px}
+    .ok-tag{font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;background:var(--ok-bg);border:1px solid var(--ok-bd);color:var(--ok)}
+    details{background:var(--lavender);border-radius:12px;padding:10px 14px;font-size:13px}
+    summary{cursor:pointer;font-weight:700}
+    .foot{margin-top:32px;padding-top:16px;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);flex-wrap:wrap;gap:10px}
+    @media(max-width:760px){.grid{grid-template-columns:1fr}.proj{grid-template-columns:1fr}}
+    @media print{.controls,.foot{display:none!important} body{background:#fff}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <a href="./index.html" class="brand"><img src="./icons/icon.svg" alt="مسارك"/><span>مسارك</span></a>
+      <div class="controls">
+        <a id="cvLink" href="./cv.html" class="btn"><span data-lang="ar">السيرة الذاتية CV</span><span data-lang="en">ATS Resume</span></a>
+        <button class="btn" id="langBtn" type="button">EN / عربي</button>
+        <button class="btn" id="themeBtn" type="button">المظهر</button>
+        <button class="btn btn-primary" onclick="document.querySelectorAll('details').forEach(d=>d.open=true);window.print()" type="button"><span data-lang="ar">حفظ PDF</span><span data-lang="en">Save PDF</span></button>
+      </div>
+    </header>
+    <div id="root"></div>
+    <footer class="foot">
+      <span><span data-lang="ar">تم بناء هذا المعرض عبر منصة مسارك</span><span data-lang="en">Built with Masarak</span></span>
+      <a href="./index.html" style="color:var(--brand);font-weight:700;text-decoration:none;"><span data-lang="ar">ابدأ مسارك الآن</span><span data-lang="en">Start your path</span></a>
+    </footer>
+  </div>
+  <script src="./js/qr-browser.js"></script>
+  <script src="./js/local-api.js"></script>
+  <script>
+  (function(){
+    var esc=function(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');};
+    var store=window.MasarakStore.loadStore();
+    var params=new URLSearchParams(window.location.search);
+    var uname=(params.get('u')||'mazen').toLowerCase();
+    var user=store.users.find(function(u){return u.username.toLowerCase()===uname;})||store.users[0];
+    var track=store.tracks.find(function(t){return t.id===user.active_track_id;})||store.tracks[0];
+    document.getElementById('cvLink').href='./cv.html?u='+encodeURIComponent(user.username);
+    var projects=store.user_projects.filter(function(up){return up.user_id===user.id&&up.is_public&&up.status==='completed';});
+    var skills=[]; var seen={};
+    projects.forEach(function(p){window.MasarakStore.safeJsonParse(p.tech_stack,[]).forEach(function(s){var k=String(s).toLowerCase();if(!seen[k]){seen[k]=1;skills.push(s);}});});
+    var url=window.MasarakStore.portfolioUrlFor(user.username);
+    var qr=window.MasarakStore.buildQrSvg(url,150,'#4D2C87');
+    var cards=projects.map(function(p){
+      var tr=store.tracks.find(function(t){return t.id===p.track_id;})||{};
+      var stack=window.MasarakStore.safeJsonParse(p.tech_stack,[]);
+      var bAr=window.MasarakStore.safeJsonParse(p.cv_bullets_ar,[]);
+      var bEn=window.MasarakStore.safeJsonParse(p.cv_bullets_en,[]);
+      return '<article class="proj">'
+        +(p.cover_image?'<div class="cov"><img src="'+esc(p.cover_image)+'" alt=""/></div>':'')
+        +'<div class="pbody"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">'
+        +'<span style="font-size:12px;color:var(--muted);font-weight:700"><span data-lang="ar">'+esc(tr.name_ar||'تقنية')+'</span><span data-lang="en">'+esc(tr.name_en||'IT')+'</span></span>'
+        +'<span class="ok-tag"><span data-lang="ar">مشروع مُنجز ✓</span><span data-lang="en">Verified ✓</span></span></div>'
+        +'<h3 style="margin:0;font-size:18px"><span data-lang="ar">'+esc(p.custom_title_ar)+'</span><span data-lang="en">'+esc(p.custom_title_en||p.custom_title_ar)+'</span></h3>'
+        +'<div data-lang="ar" style="font-size:13.5px;color:var(--ink-2)">'+esc(p.case_study_ar||p.raw_notes)+'</div>'
+        +'<div data-lang="en" style="font-size:13.5px;color:var(--ink-2)">'+esc(p.case_study_en||p.case_study_ar||p.raw_notes)+'</div>'
+        +(stack.length?'<div class="chip-row">'+stack.map(function(s){return '<span class="chip">'+esc(s)+'</span>';}).join('')+'</div>':'')
+        +(bAr.length||bEn.length?'<details><summary><span data-lang="ar">نقاط السيرة الذاتية</span><span data-lang="en">CV Highlights</span></summary><ul data-lang="ar">'+bAr.map(function(b){return '<li>'+esc(b)+'</li>';}).join('')+'</ul><ul data-lang="en">'+bEn.map(function(b){return '<li>'+esc(b)+'</li>';}).join('')+'</ul></details>':'')
+        +'<div style="display:flex;gap:8px;margin-top:auto;flex-wrap:wrap">'
+        +(p.github_url?'<a class="btn" target="_blank" rel="noopener" href="'+esc(p.github_url)+'">GitHub ↗</a>':'')
+        +(p.demo_url?'<a class="btn btn-primary" target="_blank" rel="noopener" href="'+esc(p.demo_url)+'">Demo ↗</a>':'')
+        +'</div></div></article>';
+    }).join('');
+    document.getElementById('root').innerHTML=
+      '<div class="grid"><div class="card"><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">'
+      +'<div class="avatar">'+esc((user.name||user.username).slice(0,1))+'</div>'
+      +'<div><h1 style="margin:0;font-size:24px"><span data-lang="ar">'+esc(user.name)+'</span><span data-lang="en">'+esc(user.name_en||user.name)+'</span></h1>'
+      +'<span style="font-size:13px;color:var(--muted);direction:ltr;display:inline-block">@'+esc(user.username)+'</span></div></div>'
+      +'<p style="color:var(--brand);font-weight:700;margin:10px 0 4px"><span data-lang="ar">'+esc(user.headline_ar)+'</span><span data-lang="en">'+esc(user.headline_en||user.headline_ar)+'</span></p>'
+      +'<p style="color:var(--ink-2);margin:0"><span data-lang="ar">'+esc(user.bio_ar)+'</span><span data-lang="en">'+esc(user.bio_en||user.bio_ar)+'</span></p>'
+      +'<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);font-size:13px;color:var(--ink-2)"><strong>'+projects.length+'</strong> <span data-lang="ar">مشاريع مُنجزة</span><span data-lang="en">verified projects</span> · <span data-lang="ar">'+esc(track?track.name_ar:'')+'</span><span data-lang="en">'+esc(track?track.name_en:'')+'</span></div>'
+      +'</div><div class="card" style="text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px"><div class="qr-box">'+qr+'</div><span style="font-size:12px;color:var(--muted)"><span data-lang="ar">امسح لفتح المعرض</span><span data-lang="en">Scan to open</span></span></div></div>'
+      +(skills.length?'<div class="card" style="margin-bottom:20px;padding:16px 20px"><div class="chip-row">'+skills.map(function(s){return '<span class="chip">'+esc(s)+'</span>';}).join('')+'</div></div>':'')
+      +'<h2 style="font-size:17px;margin:0 0 12px"><span data-lang="ar">المشاريع ('+projects.length+')</span><span data-lang="en">Projects ('+projects.length+')</span></h2>'+cards;
+    document.getElementById('langBtn').onclick=function(){var h=document.documentElement;var n=h.getAttribute('lang')==='ar'?'en':'ar';h.setAttribute('lang',n);h.setAttribute('dir',n==='ar'?'rtl':'ltr');};
+    document.getElementById('themeBtn').onclick=function(){var h=document.documentElement;h.setAttribute('data-theme',h.getAttribute('data-theme')==='dark'?'light':'dark');};
+  })();
+  </script>
+</body>
+</html>

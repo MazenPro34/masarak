@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>مسارك — منصة بناء معرض الأعمال عبر مشاريع عملية</title>
+  <meta name="description" content="مسار عملي واضح يساعد خريج تقنية المعلومات على تنفيذ مشاريع حقيقية وتوثيقها في معرض أعمال جاهز للتوظيف." />
+  <meta name="theme-color" content="#4D2C87" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/app.css" />
+</head>
+<body>
+  <!-- Auth / Login Screen (Matched to Reference Mobile-App Identity) -->
+  <section id="authView" class="auth-screen">
+    <div class="auth-bg-shape auth-bg-top" aria-hidden="true"></div>
+    <div class="auth-bg-shape auth-bg-bottom" aria-hidden="true"></div>
+
+    <div class="auth-container">
+      <!-- Top Corner Pills -->
+      <div class="auth-topbar">
+        <span class="auth-welcome-pill">مرحباً بك</span>
+        <button type="button" class="auth-theme-pill" id="authThemeToggle">
+          <span id="authThemeIcon"></span>
+          <span id="authThemeText">الوضع الداكن</span>
+        </button>
+      </div>
+
+      <!-- Centered Brand Emblem -->
+      <div class="auth-brand-block">
+        <div class="auth-logo-frame">
+          <img src="./icons/icon.svg" alt="مسارك" />
+          <span class="auth-logo-sub">MASARAK</span>
+        </div>
+        <h1 class="auth-brand-title">مسارك</h1>
+      </div>
+
+      <!-- Segmented Auth Switcher -->
+      <div class="auth-segmented">
+        <button type="button" class="auth-seg-btn active" data-auth-tab="login">دخول</button>
+        <button type="button" class="auth-seg-btn" data-auth-tab="register">حساب جديد</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="loginForm" class="auth-form">
+        <div class="input-group">
+          <div class="input-icon-box" data-icon="user"></div>
+          <input id="loginIdentifier" class="input-bare ltr" type="text" placeholder="اسم المستخدم أو البريد الإلكتروني" required />
+        </div>
+
+        <div class="input-group">
+          <div class="input-icon-box" data-icon="lock"></div>
+          <input id="loginPassword" class="input-bare ltr" type="password" placeholder="كلمة المرور" required />
+          <button type="button" class="input-eye-btn" id="toggleLoginPass" aria-label="إظهار أو إخفاء كلمة المرور" data-icon="eye"></button>
+        </div>
+
+        <div class="auth-action-row">
+          <button type="submit" class="btn-royal" id="loginSubmitBtn">تسجيل الدخول</button>
+          <button type="button" class="btn-lavender-sq" id="demoQuickBtn" title="دخول سريع بالحساب التجريبي" aria-label="دخول سريع بالحساب التجريبي">
+            <span data-icon="fingerprint"></span>
+          </button>
+        </div>
+
+        <div class="auth-helper-link-wrap">
+          <button type="button" class="auth-helper-link" id="demoLoginBtn">دخول سريع بالحساب التجريبي (مازن)</button>
+        </div>
+      </form>
+
+      <!-- Register Form -->
+      <form id="registerForm" class="auth-form hidden">
+        <div class="input-group">
+          <div class="input-icon-box" data-icon="user"></div>
+          <input id="regName" class="input-bare" type="text" placeholder="الاسم الكامل" required />
+        </div>
+
+        <div class="input-group">
+          <div class="input-icon-box" data-icon="at"></div>
+          <input id="regUsername" class="input-bare ltr" type="text" placeholder="اسم المستخدم بالإنجليزية (مثال: ahmed)" required />
+        </div>
+
+        <div class="input-group">
+          <div class="input-icon-box" data-icon="mail"></div>
+          <input id="regEmail" class="input-bare ltr" type="email" placeholder="البريد الإلكتروني" required />
+        </div>
+
+        <div class="input-group">
+          <div class="input-icon-box" data-icon="lock"></div>
+          <input id="regPassword" class="input-bare ltr" type="password" minlength="6" placeholder="كلمة المرور (6 أحرف على الأقل)" required />
+          <button type="button" class="input-eye-btn" id="toggleRegPass" aria-label="إظهار أو إخفاء كلمة المرور" data-icon="eye"></button>
+        </div>
+
+        <div class="reg-track-section">
+          <span class="reg-track-label">اختر مسارك الأول</span>
+          <div id="regTrackPicker" class="track-pick-grid"></div>
+        </div>
+
+        <button type="submit" class="btn-royal" id="regSubmitBtn" style="width:100%;">إنشاء حساب جديد</button>
+      </form>
+
+      <!-- Showcase Action Bar (mirrors "تواصل معنا" bar) -->
+      <a href="./portfolio.html?u=mazen" target="_blank" rel="noopener" class="auth-support-bar">
+        <span class="auth-support-icon" data-icon="globe"></span>
+        <span>معاينة معرض أعمال جاهز</span>
+      </a>
+
+      <!-- Bottom Info Pills separated by warm gold dot -->
+      <div class="auth-footer-pills">
+        <button type="button" class="auth-footer-pill" id="openTracksInfoBtn">المسارات المتاحة</button>
+        <span class="gold-dot" aria-hidden="true"></span>
+        <button type="button" class="auth-footer-pill" id="openAboutInfoBtn">عن مسارك</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Authenticated App Shell (4 Focused Tabs) -->
+  <div id="appShell" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <div class="brand">
+          <img src="./icons/icon.svg" alt="مسارك" />
+          <div>
+            <span>مسارك</span>
+            <span class="brand-meta">Masarak</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebarNav">
+        <button type="button" class="nav-item active" data-nav="dashboard">
+          <span class="nav-icon-wrap" data-icon="home"></span>
+          <span>الرئيسية</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="tracks">
+          <span class="nav-icon-wrap" data-icon="compass"></span>
+          <span>المسارات</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="portfolio">
+          <span class="nav-icon-wrap" data-icon="folder"></span>
+          <span>معرضي</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="profile">
+          <span class="nav-icon-wrap" data-icon="user"></span>
+          <span>حسابي</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="user-row">
+          <div class="avatar" id="sidebarAvatar">م</div>
+          <div class="user-row-meta">
+            <div class="user-row-name" id="sidebarUserName">مازن</div>
+            <div class="user-row-handle" id="sidebarUserHandle">@mazen</div>
+          </div>
+        </div>
+        <button type="button" class="btn btn-soft btn-sm btn-block" id="sidebarLogoutBtn">
+          <span data-icon="logout"></span>
+          <span>تسجيل الخروج</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="app-main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <img src="./icons/icon.svg" alt="مسارك" class="mobile-brand" />
+          <h1 class="topbar-title" id="topbarTitle">الرئيسية</h1>
+        </div>
+        <div class="topbar-right">
+          <a href="./portfolio.html?u=mazen" target="_blank" rel="noopener" class="btn btn-soft btn-sm" id="topbarPortfolioLink">
+            <span>معرضي</span>
+            <span data-icon="external"></span>
+          </a>
+          <button type="button" class="icon-btn" id="themeToggleBtn" title="تبديل المظهر"></button>
+        </div>
+      </header>
+
+      <main class="content" id="mainContent"></main>
+    </div>
+
+    <nav class="bottom-nav" id="bottomNav">
+      <button type="button" class="bottom-item active" data-nav="dashboard">
+        <span data-icon="home"></span>
+        <span>الرئيسية</span>
+      </button>
+      <button type="button" class="bottom-item" data-nav="tracks">
+        <span data-icon="compass"></span>
+        <span>المسارات</span>
+      </button>
+      <button type="button" class="bottom-item" data-nav="portfolio">
+        <span data-icon="folder"></span>
+        <span>معرضي</span>
+      </button>
+      <button type="button" class="bottom-item" data-nav="profile">
+        <span data-icon="user"></span>
+        <span>حسابي</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Custom Project Modal -->
+  <div id="customProjectModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>إضافة مشروع خاص</h3>
+        <button type="button" class="icon-btn" id="closeCustomModal" aria-label="إغلاق"></button>
+      </div>
+      <form id="customProjectForm" class="form-stack">
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="cpTitleAr">عنوان المشروع (عربي)</label>
+            <input id="cpTitleAr" class="input" required placeholder="منصة حجوزات العيادات" />
+          </div>
+          <div class="field">
+            <label for="cpTitleEn">Project Title (EN)</label>
+            <input id="cpTitleEn" class="input ltr" placeholder="Clinic Booking Platform" />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="cpTrack">المسار</label>
+            <select id="cpTrack" class="select"></select>
+          </div>
+          <div class="field">
+            <label for="cpTech">التقنيات</label>
+            <input id="cpTech" class="input ltr" placeholder="Laravel, Flutter, MySQL" />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="cpGithub">رابط GitHub</label>
+            <input id="cpGithub" class="input ltr" placeholder="https://github.com/..." />
+          </div>
+          <div class="field">
+            <label for="cpDemo">رابط المعاينة أو التقرير</label>
+            <input id="cpDemo" class="input ltr" placeholder="https://..." />
+          </div>
+        </div>
+        <div class="field">
+          <label for="cpNotes">وصف مختصر للمشروع</label>
+          <textarea id="cpNotes" class="textarea" placeholder="المشكلة التي يحلها المشروع وأبرز النتائج..."></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">حفظ ونشر في المعرض</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- QR Modal -->
+  <div id="qrModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-head">
+        <h3>رمز QR لمعرضك</h3>
+        <button type="button" class="icon-btn" id="closeQrModal" aria-label="إغلاق"></button>
+      </div>
+      <div class="qr-modal-box" id="qrModalBox"></div>
+      <p style="margin:0 0 12px;font-size:13px;color:var(--ink-secondary);">
+        امسح الرمز بالكاميرا أو أضفه في سيرتك الذاتية لفتح معرض أعمالك مباشرة.
+      </p>
+      <div id="qrModalUrl" class="ltr" style="font-size:12px;color:var(--ink-muted);word-break:break-all;margin-bottom:14px;"></div>
+      <button type="button" class="btn btn-primary btn-block" id="qrModalCopyBtn">نسخ الرابط</button>
+    </div>
+  </div>
+
+  <!-- Share Achievement Card Modal -->
+  <div id="shareModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-card-lg">
+      <div class="modal-head">
+        <h3>بطاقة إنجاز المشروع للنشر</h3>
+        <button type="button" class="icon-btn" id="closeShareModal" aria-label="إغلاق"></button>
+      </div>
+      <div class="share-preview-box" id="sharePreviewBox"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 14px;">
+        <button type="button" class="btn btn-primary btn-sm" id="downloadSharePngBtn" style="flex:1;">تحميل الصورة (PNG)</button>
+      </div>
+      <div class="segmented segmented-full" style="margin-bottom:10px;">
+        <button type="button" class="seg-btn active" data-share-lang="ar">منشور عربي</button>
+        <button type="button" class="seg-btn" data-share-lang="en">English Post</button>
+      </div>
+      <textarea id="sharePostText" class="textarea" readonly style="min-height:110px;font-size:13px;"></textarea>
+      <button type="button" class="btn btn-soft btn-block" id="copySharePostBtn" style="margin-top:10px;">نسخ نص المنشور</button>
+    </div>
+  </div>
+
+  <!-- Info Modal (About / Tracks) -->
+  <div id="infoModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-card-sm" style="text-align:start;">
+      <div class="modal-head">
+        <h3 id="infoModalTitle">عن مسارك</h3>
+        <button type="button" class="icon-btn" id="closeInfoModal" aria-label="إغلاق"></button>
+      </div>
+      <div id="infoModalBody" style="font-size:14px;color:var(--ink-secondary);line-height:1.8;"></div>
+      <button type="button" class="btn btn-soft btn-block" id="infoModalOkBtn" style="margin-top:16px;">حسناً</button>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="./js/qr-browser.js"></script>
+  <script src="./js/local-api.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
