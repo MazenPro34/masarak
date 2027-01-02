@@ -44,28 +44,23 @@
         <button type="button" class="auth-seg-btn" data-auth-tab="register">حساب جديد</button>
       </div>
 
-      <!-- Login Form -->
+      <!-- Login Form (Production Supabase Auth Only) -->
       <form id="loginForm" class="auth-form">
         <div class="input-group">
-          <div class="input-icon-box" data-icon="user"></div>
-          <input id="loginIdentifier" class="input-bare ltr" type="text" placeholder="اسم المستخدم أو البريد الإلكتروني" required />
+          <div class="input-icon-box" data-icon="mail"></div>
+          <input id="loginIdentifier" class="input-bare ltr" type="email" autocomplete="email" placeholder="البريد الإلكتروني" required />
         </div>
 
         <div class="input-group">
           <div class="input-icon-box" data-icon="lock"></div>
-          <input id="loginPassword" class="input-bare ltr" type="password" placeholder="كلمة المرور" required />
+          <input id="loginPassword" class="input-bare ltr" type="password" autocomplete="current-password" placeholder="كلمة المرور" required />
           <button type="button" class="input-eye-btn" id="toggleLoginPass" aria-label="إظهار أو إخفاء كلمة المرور" data-icon="eye"></button>
         </div>
 
-        <div class="auth-action-row">
-          <button type="submit" class="btn-royal" id="loginSubmitBtn">تسجيل الدخول</button>
-          <button type="button" class="btn-lavender-sq" id="demoQuickBtn" title="دخول سريع بالحساب التجريبي" aria-label="دخول سريع بالحساب التجريبي">
-            <span data-icon="fingerprint"></span>
-          </button>
-        </div>
+        <button type="submit" class="btn-royal" id="loginSubmitBtn" style="width:100%;">تسجيل الدخول</button>
 
         <div class="auth-helper-link-wrap">
-          <button type="button" class="auth-helper-link" id="demoLoginBtn">دخول سريع بالحساب التجريبي (مازن)</button>
+          <button type="button" class="auth-helper-link" id="forgotPassBtn">نسيت كلمة المرور؟</button>
         </div>
       </form>
 
@@ -83,12 +78,12 @@
 
         <div class="input-group">
           <div class="input-icon-box" data-icon="mail"></div>
-          <input id="regEmail" class="input-bare ltr" type="email" placeholder="البريد الإلكتروني" required />
+          <input id="regEmail" class="input-bare ltr" type="email" autocomplete="email" placeholder="البريد الإلكتروني" required />
         </div>
 
         <div class="input-group">
           <div class="input-icon-box" data-icon="lock"></div>
-          <input id="regPassword" class="input-bare ltr" type="password" minlength="6" placeholder="كلمة المرور (6 أحرف على الأقل)" required />
+          <input id="regPassword" class="input-bare ltr" type="password" autocomplete="new-password" minlength="8" placeholder="كلمة المرور (8 أحرف وأرقام على الأقل)" required />
           <button type="button" class="input-eye-btn" id="toggleRegPass" aria-label="إظهار أو إخفاء كلمة المرور" data-icon="eye"></button>
         </div>
 
@@ -192,6 +187,8 @@
           <button type="button" class="icon-btn" id="themeToggleBtn" title="تبديل المظهر"></button>
         </div>
       </header>
+
+      <div id="appUpdateBanner" class="update-banner hidden" role="status"></div>
 
       <main class="content" id="mainContent"></main>
     </div>

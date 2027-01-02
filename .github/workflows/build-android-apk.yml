@@ -34,12 +34,11 @@ jobs:
       - name: Install SVG renderer (librsvg2-bin)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq librsvg2-bin
 
-      - name: Build Branded Capacitor Android App (v4.0.1)
+      - name: Build Branded Capacitor Android App (v4.1.0)
         run: |
           mkdir -p /tmp/masarak-android/www /tmp/masarak-android/assets
           cp -r docs/* /tmp/masarak-android/www/
 
-          # Generate high-res PNG icons and splash screen from brand SVGs
           rsvg-convert -w 1024 -h 1024 docs/icons/icon.svg -o /tmp/masarak-android/assets/icon-only.png
           cp /tmp/masarak-android/assets/icon-only.png /tmp/masarak-android/assets/icon-foreground.png
           rsvg-convert -w 2732 -h 2732 docs/icons/splash.svg -o /tmp/masarak-android/assets/splash.png
@@ -81,17 +80,59 @@ jobs:
 
           npx cap add android
           npx @capacitor/assets generate --android --iconBackgroundColor '#4D2C87' --splashBackgroundColor '#4D2C87'
-          sed -i 's/versionCode 1/versionCode 10/' android/app/build.gradle
-          sed -i 's/versionName "1.0"/versionName "4.0.1"/' android/app/build.gradle
+          sed -i 's/versionCode 1/versionCode 11/' android/app/build.gradle
+          sed -i 's/versionName "1.0"/versionName "4.1.0"/' android/app/build.gradle
           npx cap sync android
           echo "sdk.dir=${ANDROID_HOME}" > android/local.properties
 
-      - name: Build Debug APK
+      - name: Configure permanent Developer Mazen Awad release signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          echo "$KEYSTORE_B64" | tr -d '\r\n ' | base64 --decode > /tmp/masen-src.p12
+          SRC_ALIAS=$(keytool -list -storetype PKCS12 -keystore /tmp/masen-src.p12 -storepass "$STORE_PASS" | awk -F',' '/PrivateKeyEntry/{print $1; exit}' | xargs)
+          echo "Detected source alias: $SRC_ALIAS"
+          keytool -importkeystore \
+            -srckeystore /tmp/masen-src.p12 -srcstoretype PKCS12 -srcstorepass "$STORE_PASS" -srcalias "$SRC_ALIAS" \
+            -destkeystore /tmp/masarak-android/android/app/mazen-release.jks -deststoretype PKCS12 -deststorepass "$STORE_PASS" -destalias "$KEY_ALIAS" -destkeypass "$KEY_PASS" -noprompt
+          rm -f /tmp/masen-src.p12
+          echo "=== PERMANENT CERT FINGERPRINT ==="
+          keytool -list -v -keystore /tmp/masarak-android/android/app/mazen-release.jks -storepass "$STORE_PASS" -alias "$KEY_ALIAS" | grep -E "SHA1:|SHA256:|Owner:"
+
+          node -e "
+            const fs = require('node:fs');
+            const p = '/tmp/masarak-android/android/app/build.gradle';
+            let g = fs.readFileSync(p, 'utf8');
+            const signingBlock = \`
+              signingConfigs {
+                  release {
+                      storeFile file('mazen-release.jks')
+                      storePassword System.getenv('STORE_PASS')
+                      keyAlias System.getenv('KEY_ALIAS')
+                      keyPassword System.getenv('KEY_PASS')
+                  }
+              }
+            \`;
+            g = g.replace('buildTypes {', signingBlock + '\n    buildTypes {');
+            g = g.replace(/buildTypes\s*\{\s*release\s*\{/, 'buildTypes {\n        release {\n            signingConfig signingConfigs.release');
+            fs.writeFileSync(p, g, 'utf8');
+          "
+
+      - name: Build Signed Release APK
         working-directory: /tmp/masarak-android/android
-        run: ./gradlew assembleDebug --no-daemon
+        env:
+          STORE_PASS: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: ./gradlew assembleRelease --no-daemon
 
       - name: Rename and stage APK
-        run: cp /tmp/masarak-android/android/app/build/outputs/apk/debug/app-debug.apk /tmp/masarak-android/masarak-android.apk
+        run: |
+          cp /tmp/masarak-android/android/app/build/outputs/apk/release/app-release.apk /tmp/masarak-android/masarak-android.apk
+          ls -lh /tmp/masarak-android/masarak-android.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -99,15 +140,15 @@ jobs:
           name: masarak-android-apk
           path: /tmp/masarak-android/masarak-android.apk
 
-      - name: Publish GitHub Release (v4.0.1)
+      - name: Publish GitHub Release (v4.1.0)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v4.0.1 >/dev/null 2>&1; then
-            gh release upload v4.0.1 /tmp/masarak-android/masarak-android.apk --clobber
+          if gh release view v4.1.0 >/dev/null 2>&1; then
+            gh release upload v4.1.0 /tmp/masarak-android/masarak-android.apk --clobber
           else
-            gh release create v4.0.1 /tmp/masarak-android/masarak-android.apk \
-              --title "Masarak v4.0.1 — Native Android Back Navigation" \
-              --notes "إصدار مسارك v4.0.1: تفعيل زر الرجوع (Back) الفعلي للهاتف خطوة بخطوة داخل التطبيق (إغلاق النوافذ المنبثقة أولاً ← الرجوع للصفحات السابقة ← تأكيد الضغط مرتين للخروج)." \
+            gh release create v4.1.0 /tmp/masarak-android/masarak-android.apk \
+              --title "Masarak v4.1.0 — Production Security & Permanent Release Signing" \
+              --notes "إصدار مسارك v4.1.0 (نسخة Release موقّعة بمفتاح دائم): إزالة الحساب التجريبي وزر البصمة الوهمي نهائياً، فرض تسجيل الدخول الحقيقي عبر Supabase Auth فقط، حماية من التخمين (قفل 30 ثانية)، كلمات مرور قوية، استعادة كلمة المرور، فحص التحديثات داخل التطبيق، وتوقيع رقمي دائم يجعل كل تحديث مستقبلي يتثبت مباشرة فوق النسخة السابقة." \
               --latest
           fi

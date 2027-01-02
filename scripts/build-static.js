@@ -107,38 +107,21 @@ global.MasarakQR={
 })(window);\n`;
 }
 
-// Extract exact seeded data from SQLite
+// Extract tracks & project curriculum ONLY (NO demo users or hardcoded passwords!)
 function extractSeedSnapshot() {
   const db = new DatabaseSync(dbPath);
   const tracks = db.prepare('SELECT * FROM tracks ORDER BY sort_order ASC, id ASC').all();
   const project_templates = db.prepare('SELECT * FROM project_templates ORDER BY sort_order ASC, id ASC').all();
   const project_tasks = db.prepare('SELECT * FROM project_tasks ORDER BY sort_order ASC, id ASC').all();
-  const users = db
-    .prepare(
-      `SELECT id, name, name_en, username, email, role,
-              headline_ar, headline_en, bio_ar, bio_en,
-              github_url, linkedin_url, website_url,
-              active_track_id, streak_count, last_active_date, theme_preference, created_at
-       FROM users WHERE username = 'mazen'`
-    )
-    .all()
-    .map((u) => ({ ...u, password: 'demo1234' }));
-  const user_projects = db.prepare('SELECT * FROM user_projects ORDER BY id ASC').all().map((up) => ({
-    ...up,
-    cover_image: up.cover_image && up.cover_image.startsWith('/icons/')
-      ? `.${up.cover_image}`
-      : up.cover_image || '',
-  }));
-  const user_task_progress = db.prepare('SELECT * FROM user_task_progress ORDER BY id ASC').all();
   db.close();
 
   return {
     tracks,
     project_templates,
     project_tasks,
-    users,
-    user_projects,
-    user_task_progress,
+    users: [],
+    user_projects: [],
+    user_task_progress: [],
     settings: { gemini_api_key: '' },
   };
 }
@@ -304,6 +287,10 @@ function buildLocalApiScript(seedSnapshot) {
     }
     if (!tok) { try { tok = localStorage.getItem(TOKEN_KEY) || ''; } catch (e) {} }
     if (!tok) return null;
+    if (window.MasarakCloud && window.MasarakCloud.isEnabled()) {
+      var cs = window.MasarakCloud.getCloudSession();
+      if (!cs || !cs.access_token || !cs.user_id) return null;
+    }
     var uid = store.sessions && store.sessions[tok];
     if (!uid) return null;
     return store.users.find(function (u) { return u.id === uid; }) || null;
@@ -719,7 +706,7 @@ function buildLocalApiScript(seedSnapshot) {
         name_en: (cp && (cp.name_en || cp.name)) || baseUname,
         username: baseUname,
         email: cleanEmail,
-        password: String(password || ''),
+        password: '',
         role: 'user',
         headline_ar: (cp && cp.headline_ar) || 'خريج تقنية معلومات • مطوّر مشاريع عملية',
         headline_en: (cp && cp.headline_en) || 'IT Graduate • Practical Project Builder',
@@ -736,7 +723,7 @@ function buildLocalApiScript(seedSnapshot) {
       };
       store.users.push(user);
     } else {
-      if (password) user.password = String(password);
+      user.password = '';
       if (cp) {
         if (cp.name) user.name = cp.name;
         if (cp.name_en) user.name_en = cp.name_en;
@@ -854,93 +841,85 @@ function buildLocalApiScript(seedSnapshot) {
     var m;
 
     if (pathname === '/api/health') {
-      return makeJsonResponse({ ok: true, service: 'masarak-static', version: '3.0.0' });
+      return makeJsonResponse({ ok: true, service: 'masarak-static', version: '4.1.0' });
     }
-    if (pathname === '/api/auth/demo' && method === 'POST') {
-      var du = store.users.find(function (u) { return u.username === 'mazen'; }) || store.users[0];
-      var tok = 'tok_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
-      store.sessions[tok] = du.id;
-      saveStore(store);
-      return makeJsonResponse({ token: tok, user: stripUser(du), stats: getUserStats(store, du), portfolio_url: portfolioUrlFor(du.username) });
+    if (pathname === '/api/auth/demo') {
+      return makeJsonResponse({ error: 'تم تعطيل الدخول التجريبي لأسباب أمنية — يرجى تسجيل الدخول بحسابك الحقيقي.' }, 403);
+    }
+    if (pathname === '/api/auth/forgot' && method === 'POST') {
+      var fEmail = String(body.email || '').trim().toLowerCase();
+      if (!window.MasarakCloud || !window.MasarakCloud.resetPassword) {
+        return makeJsonResponse({ ok: false, message_ar: 'خدمة استعادة كلمة المرور غير متاحة حالياً.' }, 500);
+      }
+      var fRes = await window.MasarakCloud.resetPassword(fEmail);
+      return makeJsonResponse(fRes, fRes.ok ? 200 : 400);
     }
     if (pathname === '/api/auth/login' && method === 'POST') {
       var idf = String(body.identifier || body.email || '').trim().toLowerCase();
       var pwd = String(body.password || '');
-      var lu = store.users.find(function (u) { return u.email.toLowerCase() === idf || u.username.toLowerCase() === idf; });
-      if (lu && lu.password === pwd) {
-        if (lu.username !== 'mazen' && window.MasarakCloud && window.MasarakCloud.isEnabled()) {
-          window.MasarakCloud.signIn(lu.email, pwd).then(function (cRes) {
-            if (cRes && cRes.ok) {
-              return window.MasarakCloud.pullUserData().then(function (cd) {
-                if (cd && cd.profile) {
-                  mergeCloudIntoStore(store, lu.email, pwd, cd);
-                  var localCount = store.user_projects.filter(function (p) { return p.user_id === lu.id; }).length;
-                  if (localCount > (cd.projects ? cd.projects.length : 0)) {
-                    return pushAllLocalToCloud(store, lu);
-                  }
-                } else {
-                  return pushAllLocalToCloud(store, lu);
-                }
-              });
-            }
-          }).catch(function () {});
-        }
-        var ltok = 'tok_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
-        store.sessions[ltok] = lu.id;
-        saveStore(store);
-        return makeJsonResponse({ token: ltok, user: stripUser(lu), stats: getUserStats(store, lu), portfolio_url: portfolioUrlFor(lu.username) });
+      if (!idf || idf.indexOf('@') === -1) {
+        return makeJsonResponse({ error: 'يرجى إدخال البريد الإلكتروني الصحيح المسجّل في حسابك.' }, 400);
       }
-      if (window.MasarakCloud && window.MasarakCloud.isEnabled() && idf.indexOf('@') !== -1) {
-        var cloudLogin = await window.MasarakCloud.signIn(idf, pwd);
-        if (cloudLogin && cloudLogin.ok) {
-          var pulled = await window.MasarakCloud.pullUserData();
-          var cloudUser = mergeCloudIntoStore(store, idf, pwd, pulled);
-          var ctok = 'tok_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
-          store.sessions[ctok] = cloudUser.id;
-          saveStore(store);
-          return makeJsonResponse({ token: ctok, user: stripUser(cloudUser), stats: getUserStats(store, cloudUser), portfolio_url: portfolioUrlFor(cloudUser.username) });
-        }
-        if (cloudLogin && cloudLogin.error_ar && cloudLogin.error_ar.indexOf('تأكيد') !== -1) {
-          return makeJsonResponse({ error: cloudLogin.error_ar }, 401);
-        }
+      if (!pwd) {
+        return makeJsonResponse({ error: 'يرجى إدخال كلمة المرور.' }, 400);
       }
-      return makeJsonResponse({ error: 'بيانات الدخول غير صحيحة' }, 401);
+      if (!window.MasarakCloud || !window.MasarakCloud.isEnabled()) {
+        return makeJsonResponse({ error: 'خدمة المصادقة السحابية غير متاحة حالياً — تحقق من اتصال الإنترنت.' }, 503);
+      }
+      var cloudLogin = await window.MasarakCloud.signIn(idf, pwd);
+      if (!cloudLogin || !cloudLogin.ok || !cloudLogin.session) {
+        return makeJsonResponse({ error: (cloudLogin && cloudLogin.error_ar) || 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' }, 401);
+      }
+      var pulled = await window.MasarakCloud.pullUserData();
+      var cloudUser = mergeCloudIntoStore(store, idf, '', pulled);
+      cloudUser.password = '';
+      var ctok = 'tok_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+      store.sessions[ctok] = cloudUser.id;
+      saveStore(store);
+      return makeJsonResponse({ token: ctok, user: stripUser(cloudUser), stats: getUserStats(store, cloudUser), portfolio_url: portfolioUrlFor(cloudUser.username) });
     }
     if (pathname === '/api/auth/register' && method === 'POST') {
       var name = String(body.name || '').trim();
       var uname = sanitizeUsername(body.username);
       var email = String(body.email || '').trim().toLowerCase();
+      var rpwd = String(body.password || '');
       if (name.length < 2) return makeJsonResponse({ error: 'يرجى كتابة الاسم الكامل' }, 400);
       if (uname.length < 3) return makeJsonResponse({ error: 'اسم المستخدم يجب أن يكون 3 أحرف إنجليزية على الأقل' }, 400);
-      if (String(body.password || '').length < 6) return makeJsonResponse({ error: 'كلمة المرور يجب أن تكون 6 أحرف على الأقل' }, 400);
-      var exists = store.users.find(function (u) { return u.username.toLowerCase() === uname || u.email.toLowerCase() === email; });
-      if (exists) return makeJsonResponse({ error: 'اسم المستخدم أو البريد مسجل مسبقاً' }, 409);
+      if (!email || email.indexOf('@') === -1) return makeJsonResponse({ error: 'يرجى إدخال بريد إلكتروني صحيح' }, 400);
+      if (rpwd.length < 8 || !/[A-Za-z\\u0600-\\u06FF]/.test(rpwd) || !/[0-9]/.test(rpwd)) {
+        return makeJsonResponse({ error: 'اختر كلمة مرور قوية (8 خانات على الأقل تحتوي حروفاً وأرقاماً)' }, 400);
+      }
+      if (!window.MasarakCloud || !window.MasarakCloud.isEnabled()) {
+        return makeJsonResponse({ error: 'خدمة إنشاء الحسابات السحابية غير متاحة حالياً — تحقق من اتصال الإنترنت.' }, 503);
+      }
+      var regCloud = await window.MasarakCloud.signUp(email, rpwd);
+      if (!regCloud || !regCloud.ok) {
+        return makeJsonResponse({ error: (regCloud && regCloud.error_ar) || 'تعذر إنشاء الحساب — قد يكون البريد مسجلاً مسبقاً.' }, 409);
+      }
       var nu = {
-        id: nextId(store.users), name: name, name_en: name, username: uname, email: email, password: String(body.password),
+        id: nextId(store.users), name: name, name_en: name, username: uname, email: email, password: '',
         role: 'user', headline_ar: 'خريج تقنية معلومات • مطوّر مشاريع عملية', headline_en: 'IT Graduate • Practical Project Builder',
         bio_ar: 'أعمل على بناء مشاريع عملية وموثقة عبر منصة مسارك.', bio_en: 'Building documented practical projects on Masarak.',
         github_url: '', linkedin_url: '', website_url: '', active_track_id: Number(body.active_track_id) || (store.tracks[0] && store.tracks[0].id) || 1,
         streak_count: 1, last_active_date: new Date().toISOString().slice(0, 10), theme_preference: 'light', created_at: new Date().toISOString(),
       };
+      if (regCloud.needs_confirmation && !regCloud.session) {
+        return makeJsonResponse({
+          ok: true,
+          needs_confirmation: true,
+          cloud_notice_ar: 'تم إنشاء حسابك! افتح رسالة التأكيد في بريدك الإلكتروني ثم سجّل الدخول.',
+        }, 201);
+      }
+      store.users = store.users.filter(function (u) { return u.email.toLowerCase() !== email; });
       store.users.push(nu);
       var rtok = 'tok_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
       store.sessions[rtok] = nu.id;
       saveStore(store);
-      var cloudNotice = '';
-      if (window.MasarakCloud && window.MasarakCloud.isEnabled()) {
-        try {
-          var regCloud = await window.MasarakCloud.signUp(email, String(body.password));
-          if (regCloud && regCloud.ok && regCloud.session) {
-            var trObj = store.tracks.find(function (t) { return t.id === nu.active_track_id; });
-            await window.MasarakCloud.syncProfile(nu, trObj ? trObj.slug : 'ai-engineering');
-          } else if (regCloud && regCloud.needs_confirmation) {
-            cloudNotice = 'تم إنشاء حسابك محلياً — أكّد بريدك الإلكتروني لتفعيل المزامنة السحابية بين الأجهزة.';
-          }
-        } catch (e) {}
-      }
-      var regPayload = { token: rtok, user: stripUser(nu), stats: getUserStats(store, nu), portfolio_url: portfolioUrlFor(nu.username) };
-      if (cloudNotice) regPayload.cloud_notice_ar = cloudNotice;
-      return makeJsonResponse(regPayload, 201);
+      try {
+        var trObj = store.tracks.find(function (t) { return t.id === nu.active_track_id; });
+        await window.MasarakCloud.syncProfile(nu, trObj ? trObj.slug : 'ai-engineering');
+      } catch (e) {}
+      return makeJsonResponse({ token: rtok, user: stripUser(nu), stats: getUserStats(store, nu), portfolio_url: portfolioUrlFor(nu.username) }, 201);
     }
     if (pathname === '/api/auth/logout' && method === 'POST') {
       var authH = headers.Authorization || headers.authorization || '';
@@ -987,14 +966,10 @@ function buildLocalApiScript(seedSnapshot) {
       }
       var syncSess = await window.MasarakCloud.ensureValidSession();
       if (!syncSess) {
-        var sIn = await window.MasarakCloud.signIn(user.email, user.password);
-        if (!sIn || !sIn.ok) {
-          return makeJsonResponse({
-            ok: false,
-            needs_confirmation: Boolean(sIn && sIn.error_ar && sIn.error_ar.indexOf('تأكيد') !== -1),
-            message_ar: (sIn && sIn.error_ar) || 'يرجى تأكيد بريدك الإلكتروني أولاً لتفعيل المزامنة السحابية.',
-          }, 401);
-        }
+        return makeJsonResponse({
+          ok: false,
+          message_ar: 'انتهت جلستك السحابية — يرجى تسجيل الخروج والدخول مرة أخرى لإعادة المزامنة بأمان.',
+        }, 401);
       }
       var pushed = await pushAllLocalToCloud(store, user);
       var pulledAfter = await window.MasarakCloud.pullUserData();
@@ -1705,7 +1680,7 @@ fs.writeFileSync(path.join(docsDir, 'portfolio.html'), portfolioHtml, 'utf8');
 fs.writeFileSync(path.join(docsDir, 'cv.html'), cvHtml, 'utf8');
 
 // Relative Service Worker (v7: caches single-request HTMLs safely on r.ok only)
-fs.writeFileSync(path.join(docsDir, 'sw.js'), `const CACHE_NAME = 'masarak-pages-v11';
+fs.writeFileSync(path.join(docsDir, 'sw.js'), `const CACHE_NAME = 'masarak-pages-v12';
 const ASSETS = ['./', './index.html', './portfolio.html', './cv.html', './manifest.json'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

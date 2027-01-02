@@ -192,6 +192,52 @@
     saveCloudSession(null);
   }
 
+  async function resetPassword(email) {
+    var cfg = getConfig();
+    var clean = String(email || '').trim().toLowerCase();
+    if (!cfg.url || !cfg.anonKey || !clean || clean.indexOf('@') === -1) {
+      return { ok: false, message_ar: 'يرجى إدخال بريد إلكتروني صحيح أولاً.' };
+    }
+    try {
+      var res = await fetch(cfg.url + '/auth/v1/recover', {
+        method: 'POST',
+        headers: restHeaders(cfg),
+        body: JSON.stringify({
+          email: clean,
+          redirect_to: 'https://masarak-pro.netlify.app/',
+        }),
+      });
+      return {
+        ok: res.ok,
+        message_ar: res.ok
+          ? 'تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني إن كان مسجلاً.'
+          : 'تعذر إرسال رابط الاستعادة حالياً — حاول بعد دقيقة.',
+      };
+    } catch (e) {
+      return { ok: false, message_ar: 'تعذر الاتصال بخدمة الحسابات حالياً.' };
+    }
+  }
+
+  async function checkStoreUpdate(slug) {
+    var cfg = getConfig();
+    if (!cfg.url || !cfg.anonKey || !slug) return null;
+    try {
+      var res = await fetch(
+        cfg.url + '/rest/v1/store_apps?slug=eq.' + encodeURIComponent(String(slug)) + '&select=version,variants&limit=1',
+        { headers: restHeaders(cfg) }
+      );
+      if (!res.ok) return null;
+      var rows = await res.json();
+      if (!Array.isArray(rows) || !rows.length) return null;
+      var row = rows[0];
+      var variants = Array.isArray(row.variants) ? row.variants : [];
+      var url = (variants[0] && variants[0].url) || 'https://mazen-apps-pro.netlify.app/';
+      return { version: String(row.version || '').replace(/^v/i, ''), download_url: url };
+    } catch (e) {
+      return null;
+    }
+  }
+
   async function resendConfirmation(email) {
     var cfg = getConfig();
     if (!cfg.url || !cfg.anonKey || !email) {
@@ -602,6 +648,8 @@
     signUp: signUp,
     signIn: signIn,
     signOut: signOut,
+    resetPassword: resetPassword,
+    checkStoreUpdate: checkStoreUpdate,
     resendConfirmation: resendConfirmation,
     fetchCommunityShowcase: fetchCommunityShowcase,
     pullUserData: pullUserData,

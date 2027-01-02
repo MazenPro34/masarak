@@ -2355,3 +2355,44 @@ a { color: inherit; }
     grid-template-columns: 1fr;
   }
 }
+
+/* In-App Update Banner (v4.1.0) */
+.update-banner {
+  margin: 10px 16px 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #4D2C87, #371F63);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(77,44,135,0.22);
+}
+.update-banner.hidden { display: none !important; }
+.update-banner-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.update-banner-btn {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #F5B818;
+  color: #231936;
+  text-decoration: none;
+  font-weight: 800;
+  font-size: 12px;
+}
+.update-banner-close {
+  background: transparent;
+  border: none;
+  color: rgba(255,255,255,0.85);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+}

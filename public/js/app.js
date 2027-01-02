@@ -3,6 +3,49 @@
 (() => {
   const TOKEN_KEY = 'masarak_token';
   const THEME_KEY = 'masarak_theme';
+  const APP_VERSION = '4.1.0';
+  const LOGIN_FAIL_KEY = 'masarak_login_fails';
+  const LOGIN_LOCK_KEY = 'masarak_login_lock_until';
+
+  function compareSemver(a, b) {
+    const pa = String(a || '').replace(/^v/i, '').split('.').map((x) => parseInt(x, 10) || 0);
+    const pb = String(b || '').replace(/^v/i, '').split('.').map((x) => parseInt(x, 10) || 0);
+    for (let i = 0; i < 3; i++) {
+      if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0) ? 1 : -1;
+    }
+    return 0;
+  }
+
+  async function checkForAppUpdate(manual = false) {
+    if (!window.MasarakCloud || !window.MasarakCloud.checkStoreUpdate) {
+      if (manual) toast('تعذر التحقق من التحديثات حالياً', 'error');
+      return;
+    }
+    try {
+      const info = await window.MasarakCloud.checkStoreUpdate('masarak');
+      const banner = document.getElementById('appUpdateBanner');
+      if (info && info.version && compareSemver(info.version, APP_VERSION) > 0) {
+        if (banner) {
+          banner.classList.remove('hidden');
+          banner.innerHTML = `
+            <span>تحديث جديد متاح لتطبيق مسارك (v${esc(info.version)})</span>
+            <span class="update-banner-actions">
+              <a href="${esc(info.download_url)}" target="_blank" rel="noopener" class="update-banner-btn">تحديث الآن</a>
+              <button type="button" class="update-banner-close" id="closeUpdateBannerBtn" aria-label="إغلاق">×</button>
+            </span>
+          `;
+          const closeBtn = document.getElementById('closeUpdateBannerBtn');
+          if (closeBtn) closeBtn.addEventListener('click', () => banner.classList.add('hidden'));
+        }
+        if (manual) toast(`يتوفر تحديث جديد: v${info.version}`, 'success');
+      } else {
+        if (banner) banner.classList.add('hidden');
+        if (manual) toast(`أنت على أحدث إصدار (v${APP_VERSION}) ✓`, 'success');
+      }
+    } catch {
+      if (manual) toast('تعذر الاتصال بخدمة التحديثات', 'error');
+    }
+  }
 
   // Clean monochrome Lucide-style SVG icons
   const ICONS = {
@@ -217,6 +260,7 @@
     document.getElementById('authView').classList.add('hidden');
     document.getElementById('appShell').classList.remove('hidden');
     updateChrome();
+    checkForAppUpdate(false);
   }
 
   function updateChrome() {
@@ -2192,6 +2236,11 @@
 
       bindProfileTabs(content);
 
+    const checkUpdBtn = document.getElementById('pfCheckUpdateBtn');
+    if (checkUpdBtn) {
+      checkUpdBtn.addEventListener('click', () => checkForAppUpdate(true));
+    }
+
       document.getElementById('adminAiForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         const key = document.getElementById('aiGeminiKey').value.trim();
@@ -2444,6 +2493,14 @@
             </div>
           </div>
 
+          <div class="setting-row">
+            <div>
+              <strong>تحديثات التطبيق</strong>
+              <span>الإصدار الحالي: <strong class="ltr">v${APP_VERSION}</strong> (توقيع رسمي دائم يقبل التحديث المباشر).</span>
+            </div>
+            <button type="button" class="btn btn-soft btn-sm" id="pfCheckUpdateBtn">التحقق الآن</button>
+          </div>
+
           <div style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;padding-top:4px;">
             <button type="button" class="btn btn-danger" id="pfLogoutBtn">
               ${icon('logout', 'icon icon-sm')}
@@ -2456,6 +2513,11 @@
     `;
 
     bindProfileTabs(content);
+
+    const checkUpdBtn = document.getElementById('pfCheckUpdateBtn');
+    if (checkUpdBtn) {
+      checkUpdBtn.addEventListener('click', () => checkForAppUpdate(true));
+    }
 
     content.querySelectorAll('[data-set-theme]').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -2819,7 +2881,7 @@
           <span>تطوير: <strong>م. مازن عواض</strong> · <strong class="ltr">Developer Mazen Awad</strong></span>
           <a href="https://wa.me/967772420650" target="_blank" rel="noopener" class="ltr" style="color:var(--brand-icon);font-weight:800;text-decoration:none;">+967 772 420 650</a>
         </div>
-        <div style="font-size:12px;color:var(--ink-muted);margin-bottom:12px;text-align:center;">الإصدار <strong>v4.0</strong> — مدرّب توظيف AI · عمل حر · أوسمة · مجتمع خريجين حي</div>
+        <div style="font-size:12px;color:var(--ink-muted);margin-bottom:12px;text-align:center;">الإصدار <strong>v4.1</strong> — حماية حقيقية · تحديث مباشر · مدرّب توظيف AI · عمل حر</div>
         <a href="https://github.com/MazenPro34/masarak/releases/latest/download/masarak-android.apk" target="_blank" rel="noopener" class="btn btn-primary btn-block">
           تحميل تطبيق الأندرويد (APK)
         </a>
@@ -2844,22 +2906,26 @@
     btn.innerHTML = icon(isHidden ? 'eyeOff' : 'eye');
   }
 
-  async function doDemoLogin() {
-    const btn1 = document.getElementById('demoLoginBtn');
-    const btn2 = document.getElementById('demoQuickBtn');
-    if (btn1) btn1.disabled = true;
-    if (btn2) btn2.disabled = true;
+  async function handleForgotPassword() {
+    const emailInput = document.getElementById('loginIdentifier');
+    const email = (emailInput && emailInput.value ? emailInput.value : '').trim().toLowerCase();
+    if (!email || email.indexOf('@') === -1) {
+      toast('اكتب بريدك الإلكتروني في الخانة أعلاه أولاً ثم اضغط «نسيت كلمة المرور؟»', 'error');
+      if (emailInput) emailInput.focus();
+      return;
+    }
+    const btn = document.getElementById('forgotPassBtn');
+    if (btn) btn.disabled = true;
     try {
-      const data = await api('/api/auth/demo', { method: 'POST' });
-      saveAuth(data);
-      state.selectedTrackId = data.user.active_track_id;
-      showAppShell();
-      await navigate('dashboard');
+      const res = await api('/api/auth/forgot', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      });
+      toast(res.message_ar || 'تم إرسال رابط الاستعادة إلى بريدك الإلكتروني.', res.ok === false ? 'error' : 'success');
     } catch (err) {
       toast(err.message, 'error');
     } finally {
-      if (btn1) btn1.disabled = false;
-      if (btn2) btn2.disabled = false;
+      if (btn) btn.disabled = false;
     }
   }
 
@@ -2941,21 +3007,43 @@
 
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      let lockUntil = 0;
+      try { lockUntil = Number(sessionStorage.getItem(LOGIN_LOCK_KEY) || 0); } catch {}
+      if (Date.now() < lockUntil) {
+        const secs = Math.ceil((lockUntil - Date.now()) / 1000);
+        toast(`تم إيقاف المحاولات مؤقتاً للحماية — انتظر ${secs} ثانية`, 'error');
+        return;
+      }
       const btn = document.getElementById('loginSubmitBtn');
       btn.disabled = true;
       try {
         const data = await api('/api/auth/login', {
           method: 'POST',
           body: JSON.stringify({
-            identifier: document.getElementById('loginIdentifier').value,
+            identifier: document.getElementById('loginIdentifier').value.trim(),
             password: document.getElementById('loginPassword').value,
           }),
         });
+        try {
+          sessionStorage.removeItem(LOGIN_FAIL_KEY);
+          sessionStorage.removeItem(LOGIN_LOCK_KEY);
+        } catch {}
         saveAuth(data);
         state.selectedTrackId = data.user.active_track_id;
         showAppShell();
         await navigate('dashboard');
       } catch (err) {
+        let fails = 0;
+        try {
+          fails = Number(sessionStorage.getItem(LOGIN_FAIL_KEY) || 0) + 1;
+          sessionStorage.setItem(LOGIN_FAIL_KEY, String(fails));
+          if (fails >= 5) {
+            sessionStorage.setItem(LOGIN_LOCK_KEY, String(Date.now() + 30000));
+            sessionStorage.setItem(LOGIN_FAIL_KEY, '0');
+            toast('تجاوزت 5 محاولات خاطئة — تم قفل الدخول 30 ثانية للحماية', 'error');
+            return;
+          }
+        } catch {}
         toast(err.message, 'error');
       } finally {
         btn.disabled = false;
@@ -2964,6 +3052,11 @@
 
     document.getElementById('registerForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const pwd = document.getElementById('regPassword').value;
+      if (pwd.length < 8 || !/[A-Za-z\u0600-\u06FF]/.test(pwd) || !/[0-9]/.test(pwd)) {
+        toast('اختر كلمة مرور قوية (8 خانات على الأقل تحتوي حروفاً وأرقاماً)', 'error');
+        return;
+      }
       const btn = document.getElementById('regSubmitBtn');
       btn.disabled = true;
       try {
@@ -2973,15 +3066,20 @@
             name: document.getElementById('regName').value,
             username: document.getElementById('regUsername').value,
             email: document.getElementById('regEmail').value,
-            password: document.getElementById('regPassword').value,
+            password: pwd,
             active_track_id: state.selectedRegTrackId,
           }),
         });
-        saveAuth(data);
-        state.selectedTrackId = data.user.active_track_id;
-        showAppShell();
-        toast(data.cloud_notice_ar || 'تم إنشاء حسابك بنجاح', data.cloud_notice_ar ? 'info' : 'success');
-        await navigate('dashboard');
+        if (data.token && data.user) {
+          saveAuth(data);
+          state.selectedTrackId = data.user.active_track_id;
+          showAppShell();
+          toast(data.cloud_notice_ar || 'تم إنشاء حسابك وحمايته سحابياً بنجاح', 'success');
+          await navigate('dashboard');
+        } else {
+          toast(data.cloud_notice_ar || 'تم إنشاء حسابك — راجع بريدك الإلكتروني لتأكيده ثم سجّل الدخول.', 'success');
+          document.querySelector('[data-auth-tab="login"]')?.click();
+        }
       } catch (err) {
         toast(err.message, 'error');
       } finally {
@@ -2989,8 +3087,8 @@
       }
     });
 
-    document.getElementById('demoLoginBtn').addEventListener('click', doDemoLogin);
-    document.getElementById('demoQuickBtn').addEventListener('click', doDemoLogin);
+    const forgotBtn = document.getElementById('forgotPassBtn');
+    if (forgotBtn) forgotBtn.addEventListener('click', handleForgotPassword);
 
     document.getElementById('openTracksInfoBtn').addEventListener('click', () => openInfoModal('tracks'));
     document.getElementById('openAboutInfoBtn').addEventListener('click', () => openInfoModal('about'));
