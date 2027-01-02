@@ -300,8 +300,36 @@
     }
   }
 
+  const navStack = [];
+  let lastBackPressAt = 0;
+  let _fromBackNav = false;
+
   async function navigate(view, opts = {}) {
     state.view = view;
+    if (opts.careerTab) state.careerTab = opts.careerTab;
+    if (opts.profileTab) state.profileTab = opts.profileTab;
+    if (!_fromBackNav) {
+      const entry = {
+        view,
+        opts: {
+          templateId: opts.templateId || null,
+          tab: opts.tab || null,
+          careerTab: state.careerTab,
+          profileTab: state.profileTab,
+        },
+      };
+      const top = navStack[navStack.length - 1];
+      const same =
+        top &&
+        top.view === entry.view &&
+        (top.opts.templateId || null) === entry.opts.templateId &&
+        top.opts.careerTab === entry.opts.careerTab &&
+        top.opts.profileTab === entry.opts.profileTab;
+      if (!same) {
+        navStack.push(entry);
+        if (navStack.length > 30) navStack.shift();
+      }
+    }
     pushNavHistory(view, opts);
     updateChrome();
     const content = document.getElementById('mainContent');
@@ -2835,12 +2863,55 @@
     }
   }
 
+  async function handleAndroidBackButton() {
+    const openModalIds = ['certModal', 'shareModal', 'qrModal', 'customProjectModal', 'infoModal'];
+    for (const mid of openModalIds) {
+      const el = document.getElementById(mid);
+      if (el && !el.classList.contains('hidden')) {
+        el.classList.add('hidden');
+        return;
+      }
+    }
+    if (state.user) {
+      if (navStack.length > 1) {
+        navStack.pop();
+        const prev = navStack[navStack.length - 1];
+        _fromBackNav = true;
+        try {
+          await navigate(prev.view, prev.opts || {});
+        } finally {
+          _fromBackNav = false;
+        }
+        return;
+      }
+      if (state.view !== 'dashboard') {
+        _fromBackNav = true;
+        try {
+          await navigate('dashboard');
+        } finally {
+          _fromBackNav = false;
+        }
+        return;
+      }
+    }
+    const now = Date.now();
+    if (now - lastBackPressAt < 2200) {
+      if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App && window.Capacitor.Plugins.App.exitApp) {
+        window.Capacitor.Plugins.App.exitApp();
+      }
+      return;
+    }
+    lastBackPressAt = now;
+    toast('اضغط زر الرجوع مرة أخرى للخروج من مسارك');
+  }
+
   async function doLogout() {
     try {
       await api('/api/auth/logout', { method: 'POST' });
     } catch {
       // ignore
     }
+    navStack.length = 0;
     clearAuth();
     showAuthView();
     toast('تم تسجيل الخروج');
@@ -3037,9 +3108,16 @@
       // ignore on boot
     }
 
-    // Smooth Android Hardware Back Button & Browser History Support
+    // Native Capacitor Android Hardware Back Button listener
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App && window.Capacitor.Plugins.App.addListener) {
+      window.Capacitor.Plugins.App.addListener('backButton', () => {
+        handleAndroidBackButton();
+      });
+    }
+
+    // Smooth Browser History Support
     window.addEventListener('popstate', async () => {
-      const openModalIds = ['shareModal', 'qrModal', 'customProjectModal', 'infoModal'];
+      const openModalIds = ['certModal', 'shareModal', 'qrModal', 'customProjectModal', 'infoModal'];
       for (const mid of openModalIds) {
         const el = document.getElementById(mid);
         if (el && !el.classList.contains('hidden')) {
@@ -3049,14 +3127,20 @@
       }
       if (!state.user) return;
       _fromPopState = true;
+      _fromBackNav = true;
       try {
-        if (state.view === 'workspace') {
+        if (navStack.length > 1) {
+          navStack.pop();
+          const prev = navStack[navStack.length - 1];
+          await navigate(prev.view, prev.opts || {});
+        } else if (state.view === 'workspace') {
           await navigate('tracks');
         } else if (state.view !== 'dashboard') {
           await navigate('dashboard');
         }
       } finally {
         _fromPopState = false;
+        _fromBackNav = false;
       }
     });
 

@@ -1705,7 +1705,7 @@ fs.writeFileSync(path.join(docsDir, 'portfolio.html'), portfolioHtml, 'utf8');
 fs.writeFileSync(path.join(docsDir, 'cv.html'), cvHtml, 'utf8');
 
 // Relative Service Worker (v7: caches single-request HTMLs safely on r.ok only)
-fs.writeFileSync(path.join(docsDir, 'sw.js'), `const CACHE_NAME = 'masarak-pages-v10';
+fs.writeFileSync(path.join(docsDir, 'sw.js'), `const CACHE_NAME = 'masarak-pages-v11';
 const ASSETS = ['./', './index.html', './portfolio.html', './cv.html', './manifest.json'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
