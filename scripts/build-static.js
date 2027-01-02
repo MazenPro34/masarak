@@ -516,7 +516,7 @@ function buildLocalApiScript(seedSnapshot) {
   }
 
   function mentorFallback(body) {
-    var mode = body.mode === 'interview' ? 'interview' : 'readme';
+    var mode = body.mode || 'readme';
     var titleAr = String(body.title_ar || 'مشروع عملي').trim();
     var titleEn = String(body.title_en || titleAr).trim();
     var trackAr = String(body.track_name_ar || 'تقنية المعلومات').trim();
@@ -527,6 +527,50 @@ function buildLocalApiScript(seedSnapshot) {
     var demoUrl = String(body.demo_url || '').trim();
     var author = String(body.author_name || 'IT Graduate').trim();
     var pUrl = String(body.portfolio_url || 'https://masarak-pro.netlify.app/').trim();
+    if (mode === 'career_score') {
+      var comp = Math.max(0, Number(body.completed_projects || 0));
+      var dT = Math.max(0, Number(body.done_tasks || 0));
+      var tT = Math.max(1, Number(body.total_tasks || 1));
+      var strk = Math.max(0, Number(body.streak_count || 0));
+      var sk = parseTechList(body.skills);
+      var sc = Math.min(98, Math.max(15, 20 + Math.min(34, comp * 12) + Math.min(20, Math.round((dT / tT) * 20)) + Math.min(10, sk.length * 2) + Math.min(8, strk)));
+      return {
+        ok: true, provider: 'masarak-smart-mentor', mode: 'career_score', score: sc,
+        grade_ar: sc >= 80 ? 'جاهز للتقديم بثقة على الوظائف والعمل الحر' : sc >= 55 ? 'مستوى جيد جداً — أكمل التوثيق للتميز' : 'بداية قوية — ركّز على إنهاء مشروعين موثّقين',
+        strengths: ['اختيار مسار واضح (' + trackAr + ') يمنع التشتت.', comp >= 1 ? 'لديك ' + comp + ' مشاريع موثقة جاهزة للعرض.' : 'تنظيم مهامك يسرّع بناء معرضك.', strk >= 3 ? 'سلسلة التزام ممتازة (' + strk + ' أيام).' : 'بدأت فعلياً ببناء خطة مهنية واضحة.'],
+        gaps: ['أكمل 3 مشاريع عملية متنوعة بروابط معاينة حية.', 'حدّث رابط GitHub وأضف ملف README ثنائي اللغة.', 'تدرّب أسبوعياً على إجابات المقابلات بأسلوب STAR.'],
+        plan_30d: [
+          { week: 1, title_ar: 'تثبيت المشروع الرئيسي', focus_ar: 'إنجاز 50% من مهام مشروع عملي ورفعه على GitHub.', deliverable_ar: 'مستودع منظم' },
+          { week: 2, title_ar: 'الإنهاء والنشر الحي', focus_ar: 'الاختبار على الهاتف ونشر نسخة Demo.', deliverable_ar: 'رابط معاينة حية' },
+          { week: 3, title_ar: 'التوثيق والسيرة الذاتية', focus_ar: 'كتابة دراسة حالة وتصدير CV PDF.', deliverable_ar: 'معرض موثّق + CV' },
+          { week: 4, title_ar: 'المقابلات والتقديم', focus_ar: 'تقديم 10 طلبات توظيف أو عروض عمل حر.', deliverable_ar: '10 تقديمات فعلية' }
+        ]
+      };
+    }
+    if (mode === 'interview_eval') {
+      var ans = String(body.answer || '').trim();
+      var wc = ans.split(/\\s+/).filter(Boolean).length;
+      var es = Math.min(94, Math.max(30, 42 + Math.round(wc * 1.2)));
+      return {
+        ok: true, provider: 'masarak-smart-mentor', mode: 'interview_eval', score: es,
+        verdict_ar: es >= 78 ? 'إجابة ممتازة ومقنعة!' : 'إجابة جيدة وتحتاج تفصيل عملي أكبر',
+        strengths_ar: ['بداية واضحة ومركّزة على السؤال.'],
+        improve_ar: ['استخدم أسلوب STAR واختم بنتيجة رقمية أو أثر واضح.'],
+        model_answer_ar: 'ابدأ بتحديد المشكلة، ثم التقنية التي اخترتها ولماذا، ثم التحدي التقني وطريقة حله، واختم بالنتيجة الملموسة في رابط مشروعك.'
+      };
+    }
+    if (mode === 'proposal') {
+      var brief = String(body.brief || 'تنفيذ مشروع تقني متكامل').trim();
+      var budget = String(body.budget || 'حسب الاتفاق').trim();
+      var days = String(body.days || '7').trim();
+      var stTxt = stack.length ? stack.join('، ') : 'أحدث التقنيات المناسبة';
+      return {
+        ok: true, provider: 'masarak-smart-mentor', mode: 'proposal',
+        proposal_ar: 'مرحباً، قرأت تفاصيل مشروعك بعناية:\\n«' + brief.slice(0, 180) + '»\\n\\nيمكنني تنفيذ المطلوب ضمن ' + trackAr + ' باستخدام (' + stTxt + ') خلال ' + days + ' أيام بميزانية ' + budget + '.\\nنماذج أعمالي: ' + pUrl + '\\nمع التحية، ' + author,
+        proposal_en: 'Hi! I reviewed your brief carefully and can deliver it using ' + (stack.join(', ') || 'modern tooling') + ' in ' + days + ' days (' + budget + ').\\nPortfolio: ' + pUrl + '\\nBest, ' + author,
+        tips_ar: ['خصّص أول سطر بذكر تفصيل من وصف العميل.', 'أرفق رابط معرض أعمالك مباشرة.', 'اقترح تقسيم الدفعات 30% / 40% / 30%.']
+      };
+    }
     if (mode === 'readme') {
       var badges = (stack.length ? stack : ['IT']).slice(0, 6).map(function (s) {
         return '![' + s + '](https://img.shields.io/badge/' + encodeURIComponent(s) + '-4D2C87?style=flat-square)';
@@ -1380,7 +1424,7 @@ function buildPortfolioHtml() {
       document.getElementById('cvLink').href='./cv.html?u='+encodeURIComponent(user.username);
       projects=(cloudData.projects||[]).map(function(x){
         var ctr=store.tracks.find(function(t){return t.slug===x.track_slug;})||{};
-        return {custom_title_ar:x.title_ar,custom_title_en:x.title_en,track_name_ar:ctr.name_ar||'',track_name_en:ctr.name_en||'',case_study_ar:x.case_study_ar,case_study_en:x.case_study_en,tech_stack:x.tech_stack||[],cv_bullets_ar:x.cv_bullets_ar||[],cv_bullets_en:x.cv_bullets_en||[],github_url:x.github_url||'',demo_url:x.demo_url||'',cover_image:x.cover_image||''};
+        return {key:x.key||x.local_key||'',custom_title_ar:x.title_ar||x.custom_title_ar||'',custom_title_en:x.title_en||x.custom_title_en||'',track_name_ar:ctr.name_ar||'',track_name_en:ctr.name_en||'',case_study_ar:x.case_study_ar||'',case_study_en:x.case_study_en||'',tech_stack:x.tech_stack||[],cv_bullets_ar:x.cv_bullets_ar||[],cv_bullets_en:x.cv_bullets_en||[],github_url:x.github_url||'',demo_url:x.demo_url||'',cover_image:x.cover_image||''};
       });
     } else if(snap){
       var su=snap.u;
@@ -1411,13 +1455,20 @@ function buildPortfolioHtml() {
     if(window.MasarakCloud && window.MasarakCloud.recordPortfolioView && user && user.username){
       window.MasarakCloud.recordPortfolioView(user.username, 'portfolio');
     }
-    var url=window.MasarakStore.portfolioUrlFor(user.username);
+      var badgesList = (cloudData && cloudData.profile && Array.isArray(cloudData.profile.badges)) ? cloudData.profile.badges : [];
+      var badgeLabels = {starter:'بداية المسار',first_pub:'أول مشروع منشور',streak:'التزام متواصل',polyglot:'متعدد المهارات',portfolio_pro:'معرض احترافي',job_ready:'جاهز للتوظيف'};
+      var likesMap = (window.MasarakCloud && window.MasarakCloud.getLikesMap) ? await window.MasarakCloud.getLikesMap('proj:' + user.username + ':') : {};
+      var likedSet = (window.MasarakCloud && window.MasarakCloud.getLocalLikedSet) ? window.MasarakCloud.getLocalLikedSet() : [];
+      var url=window.MasarakStore.portfolioUrlFor(user.username);
     var qr=window.MasarakStore.buildQrSvg(url,150,'#4D2C87');
-    var cards=projects.map(function(p){
+    var cards=projects.map(function(p, idx){
       var tr=p.track_name_ar?{name_ar:p.track_name_ar,name_en:p.track_name_en}:(store.tracks.find(function(t){return t.id===p.track_id;})||{});
       var stack=window.MasarakStore.safeJsonParse(p.tech_stack,[]);
       var bAr=window.MasarakStore.safeJsonParse(p.cv_bullets_ar,[]);
       var bEn=window.MasarakStore.safeJsonParse(p.cv_bullets_en,[]);
+      var pLikeKey = 'proj:' + user.username + ':' + (p.key || ('p' + idx));
+      var pLikes = Number(likesMap[pLikeKey] || 0);
+      var pLiked = likedSet.indexOf(pLikeKey) !== -1;
       return '<article class="proj">'
         +(p.cover_image?'<div class="cov"><img src="'+esc(p.cover_image)+'" alt=""/></div>':'')
         +'<div class="pbody"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">'
@@ -1428,9 +1479,10 @@ function buildPortfolioHtml() {
         +'<div data-lang="en" style="font-size:13.5px;color:var(--ink-2)">'+esc(p.case_study_en||p.case_study_ar||p.raw_notes)+'</div>'
         +(stack.length?'<div class="chip-row">'+stack.map(function(s){return '<span class="chip">'+esc(s)+'</span>';}).join('')+'</div>':'')
         +(bAr.length||bEn.length?'<details><summary><span data-lang="ar">نقاط السيرة الذاتية</span><span data-lang="en">CV Highlights</span></summary><ul data-lang="ar">'+bAr.map(function(b){return '<li>'+esc(b)+'</li>';}).join('')+'</ul><ul data-lang="en">'+bEn.map(function(b){return '<li>'+esc(b)+'</li>';}).join('')+'</ul></details>':'')
-        +'<div style="display:flex;gap:8px;margin-top:auto;flex-wrap:wrap">'
+        +'<div style="display:flex;gap:8px;margin-top:auto;flex-wrap:wrap;align-items:center">'
         +(p.github_url?'<a class="btn" target="_blank" rel="noopener" href="'+esc(p.github_url)+'">GitHub ↗</a>':'')
         +(p.demo_url?'<a class="btn btn-primary" target="_blank" rel="noopener" href="'+esc(p.demo_url)+'">Demo ↗</a>':'')
+        +'<button type="button" class="btn" data-like-proj="'+esc(pLikeKey)+'" style="'+(pLiked?'border-color:#E11D48;color:#E11D48;':'')+'">♥ <span class="lc">'+pLikes+'</span></button>'
         +'</div></div></article>';
     }).join('');
     document.getElementById('root').innerHTML=
@@ -1440,10 +1492,24 @@ function buildPortfolioHtml() {
       +'<span style="font-size:13px;color:var(--muted);direction:ltr;display:inline-block">@'+esc(user.username)+'</span>'+(isCloudVerified?'<span class="ok-tag" style="margin-inline-start:8px;"><span data-lang="ar">موثّق سحابياً ✓</span><span data-lang="en">Cloud Verified ✓</span></span>':'')+'</div></div>'
       +'<p style="color:var(--brand);font-weight:700;margin:10px 0 4px"><span data-lang="ar">'+esc(user.headline_ar)+'</span><span data-lang="en">'+esc(user.headline_en||user.headline_ar)+'</span></p>'
       +'<p style="color:var(--ink-2);margin:0"><span data-lang="ar">'+esc(user.bio_ar)+'</span><span data-lang="en">'+esc(user.bio_en||user.bio_ar)+'</span></p>'
+      +(badgesList.length?'<div class="chip-row" style="margin-top:10px;">'+badgesList.map(function(b){return '<span class="chip" style="background:rgba(245,184,24,.18);color:#8C6100;">★ '+esc(badgeLabels[b]||b)+'</span>';}).join('')+'</div>':'')
       +'<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);font-size:13px;color:var(--ink-2)"><strong>'+projects.length+'</strong> <span data-lang="ar">مشاريع مُنجزة</span><span data-lang="en">verified projects</span> · <span data-lang="ar">'+esc(track?track.name_ar:'')+'</span><span data-lang="en">'+esc(track?track.name_en:'')+'</span></div>'
       +'</div><div class="card" style="text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px"><div class="qr-box">'+qr+'</div><span style="font-size:12px;color:var(--muted)"><span data-lang="ar">امسح لفتح المعرض</span><span data-lang="en">Scan to open</span></span></div></div>'
       +(skills.length?'<div class="card" style="margin-bottom:20px;padding:16px 20px"><div class="chip-row">'+skills.map(function(s){return '<span class="chip">'+esc(s)+'</span>';}).join('')+'</div></div>':'')
       +'<h2 style="font-size:17px;margin:0 0 12px"><span data-lang="ar">المشاريع ('+projects.length+')</span><span data-lang="en">Projects ('+projects.length+')</span></h2>'+cards;
+    document.querySelectorAll('[data-like-proj]').forEach(function(btn){
+      btn.onclick=async function(){
+        if(!window.MasarakCloud||!window.MasarakCloud.toggleLike) return;
+        btn.disabled=true;
+        var k=btn.getAttribute('data-like-proj');
+        var res=await window.MasarakCloud.toggleLike(k);
+        if(res&&res.liked){
+          btn.style.borderColor='#E11D48';btn.style.color='#E11D48';
+          if(!res.already){var lc=btn.querySelector('.lc');if(lc)lc.textContent=String(Number(lc.textContent||0)+1);}
+        }
+        btn.disabled=false;
+      };
+    });
     document.getElementById('langBtn').onclick=function(){var h=document.documentElement;var n=h.getAttribute('lang')==='ar'?'en':'ar';h.setAttribute('lang',n);h.setAttribute('dir',n==='ar'?'rtl':'ltr');};
     document.getElementById('themeBtn').onclick=function(){var h=document.documentElement;h.setAttribute('data-theme',h.getAttribute('data-theme')==='dark'?'light':'dark');};
   })();
@@ -1502,7 +1568,7 @@ function buildCvHtml() {
       user={id:-2,name:cp.name,name_en:cp.name_en||cp.name,username:cp.username,email:'',headline_ar:cp.headline_ar||'',headline_en:cp.headline_en||cp.headline_ar||'',bio_ar:cp.bio_ar||'',bio_en:cp.bio_en||cp.bio_ar||'',github_url:cp.github_url||'',linkedin_url:cp.linkedin_url||''};
       track=store.tracks.find(function(t){return t.slug===cp.active_track_slug;})||{name_ar:'',name_en:''};
       document.getElementById('backBtn').href='./portfolio.html?u='+encodeURIComponent(user.username);
-      projs=(cloudData.projects||[]).map(function(x){return {custom_title_ar:x.title_ar,custom_title_en:x.title_en,tech_stack:x.tech_stack||[],cv_bullets_ar:x.cv_bullets_ar||[],cv_bullets_en:x.cv_bullets_en||[]};});
+      projs=(cloudData.projects||[]).map(function(x){return {custom_title_ar:x.title_ar||x.custom_title_ar||'',custom_title_en:x.title_en||x.custom_title_en||'',tech_stack:x.tech_stack||[],cv_bullets_ar:x.cv_bullets_ar||[],cv_bullets_en:x.cv_bullets_en||[]};});
     } else if(snap){
       var su=snap.u;
       user={id:-1,name:su.n,name_en:su.ne||su.n,username:su.un||'user',email:su.em||'',headline_ar:su.ha||'',headline_en:su.he||su.ha||'',bio_ar:su.ba||'',bio_en:su.be||su.ba||'',github_url:su.gh||'',linkedin_url:su.li||''};
@@ -1547,6 +1613,7 @@ function buildCvHtml() {
           +'<ul data-lang="en" style="margin:4px 0 0;padding-inline-start:18px">'+bEn.map(function(b){return '<li>'+esc(b)+'</li>';}).join('')+'</ul></div>';
       }).join('')+'</section>';
     document.getElementById('langBtn').onclick=function(){var h=document.documentElement;var n=h.getAttribute('lang')==='ar'?'en':'ar';h.setAttribute('lang',n);h.setAttribute('dir',n==='ar'?'rtl':'ltr');};
+    if(new URLSearchParams(window.location.search).get('print')==='1'){setTimeout(function(){window.print();},500);}
   })();
   </script>
 </body>
@@ -1638,7 +1705,7 @@ fs.writeFileSync(path.join(docsDir, 'portfolio.html'), portfolioHtml, 'utf8');
 fs.writeFileSync(path.join(docsDir, 'cv.html'), cvHtml, 'utf8');
 
 // Relative Service Worker (v7: caches single-request HTMLs safely on r.ok only)
-fs.writeFileSync(path.join(docsDir, 'sw.js'), `const CACHE_NAME = 'masarak-pages-v9';
+fs.writeFileSync(path.join(docsDir, 'sw.js'), `const CACHE_NAME = 'masarak-pages-v10';
 const ASSETS = ['./', './index.html', './portfolio.html', './cv.html', './manifest.json'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

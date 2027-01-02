@@ -214,10 +214,87 @@
     }
   }
 
+  var LIKER_FP_KEY = 'masarak_liker_fp';
+  var LIKED_SET_KEY = 'masarak_liked_keys';
+
+  function getLikerFingerprint() {
+    try {
+      var fp = localStorage.getItem(LIKER_FP_KEY);
+      if (fp && fp.length >= 8) return fp;
+      fp = 'fp_' + Math.random().toString(36).slice(2) + '_' + Date.now().toString(36);
+      localStorage.setItem(LIKER_FP_KEY, fp);
+      return fp;
+    } catch (e) {
+      return 'fp_anon_' + Date.now().toString(36);
+    }
+  }
+
+  function getLocalLikedSet() {
+    try {
+      var raw = localStorage.getItem(LIKED_SET_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function markLocalLiked(targetKey) {
+    try {
+      var arr = getLocalLikedSet();
+      if (arr.indexOf(targetKey) === -1) {
+        arr.push(targetKey);
+        localStorage.setItem(LIKED_SET_KEY, JSON.stringify(arr.slice(-300)));
+      }
+    } catch (e) {}
+  }
+
+  async function getLikesMap(prefix) {
+    var cfg = getConfig();
+    var map = {};
+    if (!cfg.url || !cfg.anonKey) return map;
+    try {
+      var q = prefix
+        ? 'target_key=like.' + encodeURIComponent(prefix + '%') + '&select=target_key'
+        : 'select=target_key';
+      var res = await fetch(cfg.url + '/rest/v1/project_likes?' + q, { headers: restHeaders(cfg) });
+      if (!res.ok) return map;
+      var rows = await res.json();
+      if (!Array.isArray(rows)) return map;
+      for (var i = 0; i < rows.length; i++) {
+        var k = rows[i] && rows[i].target_key;
+        if (k) map[k] = (map[k] || 0) + 1;
+      }
+    } catch (e) {}
+    return map;
+  }
+
+  async function toggleLike(targetKey) {
+    var cfg = getConfig();
+    var key = String(targetKey || '').trim().slice(0, 120);
+    if (!key) return { ok: false, liked: false, already: false };
+    var likedSet = getLocalLikedSet();
+    if (likedSet.indexOf(key) !== -1) {
+      return { ok: true, liked: true, already: true };
+    }
+    markLocalLiked(key);
+    if (!cfg.url || !cfg.anonKey) return { ok: true, liked: true, already: false };
+    try {
+      var res = await fetch(cfg.url + '/rest/v1/project_likes?on_conflict=target_key,liker_fingerprint', {
+        method: 'POST',
+        headers: Object.assign(restHeaders(cfg), { Prefer: 'resolution=ignore-duplicates' }),
+        body: JSON.stringify({ target_key: key, liker_fingerprint: getLikerFingerprint() }),
+      });
+      return { ok: res.ok, liked: true, already: false };
+    } catch (e) {
+      return { ok: false, liked: true, already: false };
+    }
+  }
+
   async function fetchCommunityShowcase(limit) {
     var cfg = getConfig();
     if (!cfg.url || !cfg.anonKey) return [];
-    var max = Number(limit) > 0 ? Number(limit) : 6;
+    var max = Number(limit) > 0 ? Number(limit) : 10;
     try {
       var hdrs = restHeaders(cfg);
       var results = await Promise.all([
@@ -229,24 +306,70 @@
           cfg.url + '/rest/v1/public_projects?select=user_id&is_public=eq.true&status=eq.completed',
           { headers: hdrs }
         ).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }),
+        fetch(
+          cfg.url + '/rest/v1/showcase_graduates?select=username,name,name_en,headline_ar,active_track_slug,streak_count,completed_projects,badges,sort_order&is_featured=eq.true&order=sort_order.asc&limit=' + max,
+          { headers: hdrs }
+        ).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }),
+        getLikesMap('profile:'),
       ]);
       var profiles = Array.isArray(results[0]) ? results[0] : [];
       var projRows = Array.isArray(results[1]) ? results[1] : [];
+      var showcase = Array.isArray(results[2]) ? results[2] : [];
+      var likesMap = results[3] || {};
+      var likedSet = getLocalLikedSet();
+
       var counts = {};
       projRows.forEach(function (row) {
         if (row && row.user_id) counts[row.user_id] = (counts[row.user_id] || 0) + 1;
       });
-      return profiles.map(function (p) {
-        return {
+
+      var merged = [];
+      var seen = {};
+      function addEntry(item) {
+        var un = String(item.username || '').toLowerCase();
+        if (!un || seen[un]) return;
+        seen[un] = 1;
+        var likeKey = 'profile:' + un;
+        merged.push({
+          username: item.username,
+          name: item.name,
+          name_en: item.name_en || item.name,
+          headline_ar: item.headline_ar || '',
+          active_track_slug: item.active_track_slug || 'ai-engineering',
+          streak_count: Number(item.streak_count || 0),
+          completed_projects: Number(item.completed_projects || 0),
+          badges: Array.isArray(item.badges) ? item.badges : [],
+          likes_count: Number(likesMap[likeKey] || 0),
+          liked: likedSet.indexOf(likeKey) !== -1,
+          is_featured: Boolean(item.is_featured),
+        });
+      }
+
+      showcase.forEach(function (s) {
+        addEntry(Object.assign({}, s, { is_featured: true }));
+      });
+      profiles.forEach(function (p) {
+        addEntry({
           username: p.username,
           name: p.name,
-          name_en: p.name_en || p.name,
-          headline_ar: p.headline_ar || '',
-          active_track_slug: p.active_track_slug || 'ai-engineering',
-          streak_count: p.streak_count || 0,
+          name_en: p.name_en,
+          headline_ar: p.headline_ar,
+          active_track_slug: p.active_track_slug,
+          streak_count: p.streak_count,
           completed_projects: counts[p.id] || 0,
-        };
+          badges: [],
+          is_featured: false,
+        });
       });
+
+      merged.sort(function (a, b) {
+        if (a.username === 'mazen') return -1;
+        if (b.username === 'mazen') return 1;
+        var scoreA = a.completed_projects * 10 + a.likes_count * 5 + a.streak_count;
+        var scoreB = b.completed_projects * 10 + b.likes_count * 5 + b.streak_count;
+        return scoreB - scoreA;
+      });
+      return merged.slice(0, max);
     } catch (e) {
       return [];
     }
@@ -378,17 +501,49 @@
       var pRes = await fetch(cfg.url + '/rest/v1/profiles?username=eq.' + encodeURIComponent(clean) + '&limit=1', {
         headers: restHeaders(cfg),
       });
-      if (!pRes.ok) return null;
-      var profiles = await pRes.json();
-      if (!Array.isArray(profiles) || !profiles.length) return null;
-      var profile = profiles[0];
+      if (pRes.ok) {
+        var profiles = await pRes.json();
+        if (Array.isArray(profiles) && profiles.length) {
+          var profile = profiles[0];
+          var projRes = await fetch(
+            cfg.url + '/rest/v1/public_projects?user_id=eq.' + encodeURIComponent(profile.id) + '&is_public=eq.true&status=eq.completed&order=updated_at.desc',
+            { headers: restHeaders(cfg) }
+          );
+          var projects = projRes.ok ? await projRes.json() : [];
+          return { profile: profile, projects: Array.isArray(projects) ? projects : [] };
+        }
+      }
 
-      var projRes = await fetch(
-        cfg.url + '/rest/v1/public_projects?user_id=eq.' + encodeURIComponent(profile.id) + '&is_public=eq.true&status=eq.completed&order=updated_at.desc',
+      var sRes = await fetch(
+        cfg.url + '/rest/v1/showcase_graduates?username=eq.' + encodeURIComponent(clean) + '&limit=1',
         { headers: restHeaders(cfg) }
       );
-      var projects = projRes.ok ? await projRes.json() : [];
-      return { profile: profile, projects: Array.isArray(projects) ? projects : [] };
+      if (sRes.ok) {
+        var sRows = await sRes.json();
+        if (Array.isArray(sRows) && sRows.length) {
+          var sg = sRows[0];
+          return {
+            profile: {
+              id: 'showcase:' + sg.username,
+              username: sg.username,
+              name: sg.name,
+              name_en: sg.name_en || sg.name,
+              headline_ar: sg.headline_ar || '',
+              headline_en: sg.headline_en || sg.headline_ar || '',
+              bio_ar: sg.bio_ar || '',
+              bio_en: sg.bio_en || sg.bio_ar || '',
+              github_url: sg.github_url || '',
+              linkedin_url: sg.linkedin_url || '',
+              website_url: sg.website_url || '',
+              active_track_slug: sg.active_track_slug || 'mobile-apps',
+              streak_count: sg.streak_count || 0,
+              badges: Array.isArray(sg.badges) ? sg.badges : [],
+            },
+            projects: Array.isArray(sg.projects) ? sg.projects : [],
+          };
+        }
+      }
+      return null;
     } catch (e) { return null; }
   }
 
@@ -457,5 +612,8 @@
     fetchPublicPortfolio: fetchPublicPortfolio,
     recordPortfolioView: recordPortfolioView,
     getPortfolioAnalytics: getPortfolioAnalytics,
+    getLikesMap: getLikesMap,
+    toggleLike: toggleLike,
+    getLocalLikedSet: getLocalLikedSet,
   };
 })(window);

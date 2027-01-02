@@ -35,6 +35,12 @@
     smartphone: '<rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>',
     share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>',
     fileText: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
+    briefcase: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><line x1="2" y1="13" x2="22" y2="13"/>',
+    trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/>',
+    heart: '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>',
+    sparkles: '<path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/>',
+    calculator: '<rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="8.01" y2="10"/><line x1="12" y1="10" x2="12.01" y2="10"/><line x1="16" y1="10" x2="16.01" y2="10"/><line x1="8" y1="14" x2="8.01" y2="14"/><line x1="12" y1="14" x2="12.01" y2="14"/><line x1="16" y1="14" x2="16.01" y2="14"/><line x1="8" y1="18" x2="12" y2="18"/><line x1="16" y1="18" x2="16.01" y2="18"/>',
+    flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
   };
 
   function trackIconName(slug) {
@@ -81,7 +87,8 @@
     myProjects: [],
     selectedTrackId: null,
     selectedRegTrackId: null,
-    view: 'dashboard', // dashboard | tracks | workspace | portfolio | profile
+    view: 'dashboard', // dashboard | tracks | career | workspace | portfolio | profile
+    careerTab: 'coach', // coach | freelance | badges
     profileTab: 'account', // account | admin
     workspaceTab: 'checklist', // checklist | publish
     activeProject: null,
@@ -94,6 +101,9 @@
     certData: null,
     cloudStatus: null,
     community: [],
+    careerScoreData: null,
+    interviewEvalData: null,
+    proposalData: null,
   };
 
   function esc(val) {
@@ -226,6 +236,7 @@
     const titles = {
       dashboard: 'الرئيسية',
       tracks: 'المسارات',
+      career: 'مهنتي',
       workspace: 'مساحة المشروع',
       portfolio: 'معرضي',
       profile: 'حسابي',
@@ -302,6 +313,10 @@
     } else if (view === 'tracks') {
       await Promise.all([refreshMe(), refreshTracks()]);
       renderTracks();
+    } else if (view === 'career') {
+      if (opts.careerTab) state.careerTab = opts.careerTab;
+      await Promise.all([refreshMe(), refreshMyProjects(), refreshTracks()]);
+      renderCareer();
     } else if (view === 'workspace' && opts.templateId) {
       state.workspaceTab = opts.tab || 'checklist';
       content.innerHTML = '<div class="card" style="color:var(--ink-secondary);">جاري التحميل...</div>';
@@ -441,10 +456,37 @@
           : ''
       }
 
+      <div class="quick-career-grid">
+        <button type="button" class="quick-career-tile" data-goto-career="coach">
+          <div class="qct-icon">${icon('sparkles', 'icon icon-sm')}</div>
+          <div>
+            <div class="qct-title">مقيّم الجاهزية AI</div>
+            <div class="qct-sub">درجتك 0–100 + خطة 30 يوماً</div>
+          </div>
+        </button>
+        <button type="button" class="quick-career-tile" data-goto-career="freelance">
+          <div class="qct-icon">${icon('calculator', 'icon icon-sm')}</div>
+          <div>
+            <div class="qct-title">أدوات العمل الحر</div>
+            <div class="qct-sub">عروض + تسعير + مقابلات</div>
+          </div>
+        </button>
+      </div>
+
+      ${renderWeeklyChallengeCard(activeTrack)}
+
       <div id="communityShowcaseSlot"></div>
     `;
 
     loadCommunityShowcase();
+
+    content.querySelectorAll('[data-goto-career]').forEach((el) => {
+      el.addEventListener('click', () => {
+        navigate('career', { careerTab: el.getAttribute('data-goto-career') });
+      });
+    });
+
+    bindWeeklyChallengeBtn(content, () => renderDashboard());
 
     content.querySelectorAll('[data-open-project]').forEach((el) => {
       el.addEventListener('click', () => {
@@ -477,6 +519,101 @@
     if (completedExplore) completedExplore.addEventListener('click', () => navigate('tracks'));
   }
 
+  function getIsoWeekKey() {
+    const now = new Date();
+    const start = new Date(now.getFullYear(), 0, 1);
+    const week = Math.ceil((((now - start) / 86400000) + start.getDay() + 1) / 7);
+    return `${now.getFullYear()}-W${week}`;
+  }
+
+  function weeklyChallengeFor(track) {
+    const slug = (track && track.slug) || 'mobile-apps';
+    const map = {
+      'ai-engineering': 'اكتب ملخص README يشرح دقة نموذجك وأرفق مثال سؤال/جواب من مشروعك.',
+      cybersecurity: 'وثّق ثغرة واحدة (وصف + أثر + طريقة المعالجة) وأضفها لمعرض أعمالك.',
+      'web-development': 'انشر معاينة حية لأحد مشاريعك وتأكد من سرعته وتجاوبه على شاشة الهاتف.',
+      'mobile-apps': 'التقط لقطة شاشة لتطبيقك وأضف زر نسخ أو مشاركة واضحة داخل إحدى الواجهات.',
+    };
+    return map[slug] || 'أنجز مهمة واحدة اليوم وشارك رابط معرضك مع زميل أو شركة.';
+  }
+
+  function isWeeklyChallengeDone() {
+    try {
+      return localStorage.getItem('masarak_wc_' + getIsoWeekKey()) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  function renderWeeklyChallengeCard(activeTrack) {
+    const done = isWeeklyChallengeDone();
+    return `
+      <section class="weekly-challenge-card">
+        <div class="wc-body">
+          <div class="wc-kicker">${done ? '✓ اكتمل تحدي الأسبوع' : '⚡ تحدي هذا الأسبوع'}</div>
+          <div class="wc-title">${esc(weeklyChallengeFor(activeTrack))}</div>
+        </div>
+        <button type="button" class="btn ${done ? 'btn-soft' : 'btn-gold'} btn-sm" id="weeklyChallengeBtn" ${done ? 'disabled' : ''}>
+          ${done ? 'مُنجز ✓' : 'أتممت التحدي'}
+        </button>
+      </section>
+    `;
+  }
+
+  function bindWeeklyChallengeBtn(container, onDone) {
+    const btn = container.querySelector('#weeklyChallengeBtn');
+    if (!btn || btn.disabled) return;
+    btn.addEventListener('click', () => {
+      try { localStorage.setItem('masarak_wc_' + getIsoWeekKey(), '1'); } catch {}
+      if (state.user) state.user.streak_count = (state.user.streak_count || 0) + 1;
+      toast('رائع! تم احتساب تحدي الأسبوع وتحديث التزامك', 'success');
+      if (typeof onDone === 'function') onDone();
+    });
+  }
+
+  function computeUserBadges() {
+    const u = state.user || {};
+    const stats = state.stats || {};
+    const completed = Number(stats.completed_projects || 0);
+    const doneTasks = Number(stats.done_tasks || 0);
+    const streak = Number(u.streak_count || 0);
+    const techSet = new Set();
+    (state.myProjects || []).forEach((p) => {
+      (Array.isArray(p.tech_stack) ? p.tech_stack : []).forEach((t) => {
+        if (t) techSet.add(String(t).toLowerCase());
+      });
+    });
+    const hasLinks = Boolean((u.github_url || '').trim() || (u.linkedin_url || '').trim());
+    return [
+      { id: 'starter', title: 'بداية المسار', desc: 'إنجاز أول مهمة عملية', unlocked: doneTasks >= 1 || completed >= 1, progress: `${Math.min(doneTasks, 1)}/1` },
+      { id: 'first_pub', title: 'أول مشروع منشور', desc: 'إكمال وتوثيق مشروع واحد', unlocked: completed >= 1, progress: `${Math.min(completed, 1)}/1` },
+      { id: 'streak', title: 'التزام متواصل', desc: 'سلسلة التزام 3 أيام فأكثر', unlocked: streak >= 3, progress: `${Math.min(streak, 3)}/3` },
+      { id: 'polyglot', title: 'متعدد المهارات', desc: 'توثيق 3 تقنيات مختلفة', unlocked: techSet.size >= 3, progress: `${Math.min(techSet.size, 3)}/3` },
+      { id: 'portfolio_pro', title: 'معرض احترافي', desc: 'إضافة رابط GitHub أو LinkedIn', unlocked: hasLinks, progress: hasLinks ? '1/1' : '0/1' },
+      { id: 'job_ready', title: 'خريج جاهز للتوظيف', desc: 'إكمال 3 مشاريع عملية', unlocked: completed >= 3, progress: `${Math.min(completed, 3)}/3` },
+    ];
+  }
+
+  async function handleProfileLike(btn) {
+    const uname = btn.getAttribute('data-like-profile');
+    if (!uname || btn.disabled) return;
+    btn.disabled = true;
+    const key = 'profile:' + uname.toLowerCase();
+    const countEl = btn.querySelector('.like-count');
+    const wasLiked = btn.classList.contains('liked');
+    if (window.MasarakCloud && window.MasarakCloud.toggleLike) {
+      const res = await window.MasarakCloud.toggleLike(key);
+      if (res && res.liked) {
+        btn.classList.add('liked');
+        if (!wasLiked && !res.already && countEl) {
+          countEl.textContent = String(Number(countEl.textContent || 0) + 1);
+        }
+        toast(res.already ? 'أنت معجب بهذا المعرض بالفعل' : 'تم تسجيل إعجابك!', 'success');
+      }
+    }
+    btn.disabled = false;
+  }
+
   async function loadCommunityShowcase() {
     const slot = document.getElementById('communityShowcaseSlot');
     if (!slot) return;
@@ -488,26 +625,571 @@
       if (!curSlot || !members.length) return;
       curSlot.innerHTML = `
         <div class="section-bar" style="margin-top:20px;">
-          <h3>معارض الخريجين المنشورة</h3>
-          <span class="tag tag-accent">${members.length}</span>
+          <h3>معارض الخريجين المميزة</h3>
+          <button type="button" class="link-quiet" id="dashOpenLeaderboardBtn">
+            <span>لوحة المتصدرين</span>
+            ${icon('arrowLeft', 'icon icon-sm')}
+          </button>
         </div>
         <div class="community-grid">
           ${members
+            .slice(0, 4)
             .map((m) => `
-              <a href="/@${esc(m.username)}" target="_blank" rel="noopener" class="community-card">
-                <div class="community-avatar">${esc((m.name || m.username || 'M').slice(0, 1).toUpperCase())}</div>
-                <div class="community-body">
-                  <div class="community-name">${esc(m.name || m.username)}</div>
-                  <div class="community-meta">${esc(m.track_name_ar || 'تقنية المعلومات')} · @${esc(m.username)}</div>
-                </div>
-                <span class="community-pill">${Number(m.completed_projects || 0)} مشاريع</span>
-              </a>
+              <div class="community-card-wrap">
+                <a href="/@${esc(m.username)}" target="_blank" rel="noopener" class="community-card">
+                  <div class="community-avatar">${esc((m.name || m.username || 'M').slice(0, 1).toUpperCase())}</div>
+                  <div class="community-body">
+                    <div class="community-name">${esc(m.name || m.username)}</div>
+                    <div class="community-meta">${esc(m.track_name_ar || 'تقنية المعلومات')} · ${Number(m.completed_projects || 0)} مشاريع</div>
+                  </div>
+                </a>
+                <button type="button" class="like-btn ${m.liked ? 'liked' : ''}" data-like-profile="${esc(m.username)}" title="إعجاب بالمعرض">
+                  ${icon('heart', 'icon icon-sm')}
+                  <span class="like-count">${Number(m.likes_count || 0)}</span>
+                </button>
+              </div>
             `)
             .join('')}
         </div>
       `;
+      curSlot.querySelectorAll('[data-like-profile]').forEach((b) => {
+        b.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          handleProfileLike(b);
+        });
+      });
+      const lbBtn = document.getElementById('dashOpenLeaderboardBtn');
+      if (lbBtn) lbBtn.addEventListener('click', () => navigate('career', { careerTab: 'badges' }));
     } catch {
       // silent when offline
+    }
+  }
+
+  // ---------- View: Career Hub (AI Coach Pro, Freelance Hub, Badges & Leaderboard) ----------
+  function renderCareer() {
+    const content = document.getElementById('mainContent');
+    const u = state.user || {};
+    const activeTrack =
+      state.tracks.find((t) => Number(t.id) === Number(u.active_track_id)) || state.tracks[0];
+    const badges = computeUserBadges();
+    const unlockedCount = badges.filter((b) => b.unlocked).length;
+
+    // Load cached career score & checklist
+    if (!state.careerScoreData) {
+      try {
+        const cached = localStorage.getItem('masarak_career_score_' + (u.username || 'u'));
+        if (cached) state.careerScoreData = JSON.parse(cached);
+      } catch {}
+    }
+
+    const bodyHtml =
+      state.careerTab === 'freelance'
+        ? renderCareerFreelanceTab(activeTrack)
+        : state.careerTab === 'badges'
+          ? renderCareerBadgesTab(activeTrack, badges, unlockedCount)
+          : renderCareerCoachTab(activeTrack);
+
+    content.innerHTML = `
+      <div class="page-head">
+        <div>
+          <h2>مهنتي</h2>
+          <p>مدرب التوظيف الذكي، بوابة العمل الحر، الأوسمة، ولوحة المتصدرين.</p>
+        </div>
+      </div>
+
+      <div class="segmented segmented-full" style="margin-bottom:16px;">
+        <button type="button" class="seg-btn ${state.careerTab === 'coach' ? 'active' : ''}" data-career-tab="coach">المدرّب الذكي</button>
+        <button type="button" class="seg-btn ${state.careerTab === 'freelance' ? 'active' : ''}" data-career-tab="freelance">العمل الحر</button>
+        <button type="button" class="seg-btn ${state.careerTab === 'badges' ? 'active' : ''}" data-career-tab="badges">الإنجازات (${unlockedCount}/6)</button>
+      </div>
+
+      ${bodyHtml}
+    `;
+
+    content.querySelectorAll('[data-career-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.careerTab = btn.getAttribute('data-career-tab');
+        renderCareer();
+      });
+    });
+
+    if (state.careerTab === 'coach') bindCareerCoachEvents(content, activeTrack);
+    else if (state.careerTab === 'freelance') bindCareerFreelanceEvents(content, activeTrack);
+    else bindCareerBadgesEvents(content);
+  }
+
+  function renderCareerCoachTab(activeTrack) {
+    const cs = state.careerScoreData;
+    const ev = state.interviewEvalData;
+    const trackName = (activeTrack && activeTrack.name_ar) || 'تقنية المعلومات';
+    const sampleQuestions = [
+      `اشرح لي أهم مشروع بنيته في مسار ${trackName} وما المشكلة التي يحلها؟`,
+      'ما أصعب مشكلة تقنية واجهتك وكيف قمت بتشخيصها وحلها؟',
+      'كيف تتأكد من جودة وأمان الكود قبل تسليم المشروع للعميل؟',
+      'لو طلب منك تطوير المشروع لاستقبال 10 أضعاف المستخدمين، ماذا ستغيّر؟',
+    ];
+
+    return `
+      <section class="card" style="margin-bottom:14px;">
+        <div class="section-block-head">
+          <div>
+            <h3>مقيّم جاهزية التوظيف (0–100) + خطة 30 يوماً</h3>
+            <p>يحلل مسارك ومشاريعك ومهاراتك ويخرج لك خطة عملية لمدة 4 أسابيع.</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="runCareerScoreBtn">
+            ${icon('sparkles', 'icon icon-sm')}
+            <span>${cs ? 'إعادة التقييم' : 'قيّم جاهزيتي الآن'}</span>
+          </button>
+        </div>
+
+        ${
+          cs
+            ? `<div class="score-hero-card">
+                <div class="career-score-ring" style="--pct:${Number(cs.score || 0)};">
+                  <span>${Number(cs.score || 0)}</span>
+                </div>
+                <div style="flex:1;min-width:190px;">
+                  <div style="font-size:11.5px;font-weight:800;color:var(--brand-icon);margin-bottom:3px;">نتيجة التقييم (${esc(cs.provider === 'netlify-ai-gateway' ? 'Gemini AI' : 'Masarak Smart Coach')})</div>
+                  <div style="font-size:16px;font-weight:800;color:var(--ink);">${esc(cs.grade_ar || '')}</div>
+                </div>
+              </div>
+              <div class="score-lists-grid">
+                <div class="score-list-box">
+                  <h4 style="color:var(--success);">نقاط قوتك ✓</h4>
+                  <ul>${(cs.strengths || []).map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
+                </div>
+                <div class="score-list-box">
+                  <h4 style="color:#B45309;">خطوات التحسين</h4>
+                  <ul>${(cs.gaps || []).map((g) => `<li>${esc(g)}</li>`).join('')}</ul>
+                </div>
+              </div>
+              <h4 style="margin:6px 0 10px;font-size:14px;">خطة الـ 30 يوماً المخصصة</h4>
+              <div class="plan-grid">
+                ${(cs.plan_30d || []).map((w) => `
+                  <div class="plan-week-card">
+                    <span class="plan-week-badge">الأسبوع ${Number(w.week || 1)}</span>
+                    <h5>${esc(w.title_ar || '')}</h5>
+                    <p>${esc(w.focus_ar || '')}</p>
+                    <div class="plan-deliverable">المخرَج: ${esc(w.deliverable_ar || '')}</div>
+                  </div>
+                `).join('')}
+              </div>`
+            : `<div class="empty-state" style="padding:20px;">
+                <p style="margin:0;">اضغط «قيّم جاهزيتي الآن» للحصول على درجتك المهنية وخطة 30 يوماً بالذكاء الاصطناعي.</p>
+              </div>`
+        }
+      </section>
+
+      <section class="card">
+        <div class="section-block-head">
+          <div>
+            <h3>مدرّب المقابلات التفاعلي</h3>
+            <p>اختر سؤالاً، اكتب إجابتك كما لو كنت في مقابلة حقيقية، واحصل على تقييم فوري.</p>
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:10px;">
+          <label for="mockQSelect">اختر سؤال المقابلة</label>
+          <select id="mockQSelect" class="select">
+            ${sampleQuestions.map((q) => `<option value="${esc(q)}">${esc(q)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field" style="margin-bottom:10px;">
+          <label for="mockAnswerInput">إجابتك</label>
+          <textarea id="mockAnswerInput" class="textarea" style="min-height:96px;" placeholder="اكتب إجابتك هنا (المشكلة، التقنية، التحدي، والنتيجة)..."></textarea>
+        </div>
+        <button type="button" class="btn btn-primary btn-block" id="evalInterviewBtn">قيّم إجابتي بالذكاء الاصطناعي</button>
+
+        ${
+          ev
+            ? `<div class="interview-eval-box">
+                <div class="eval-head">
+                  <strong>${esc(ev.verdict_ar || '')}</strong>
+                  <span class="eval-score-pill">${Number(ev.score || 0)}/100</span>
+                </div>
+                <div style="margin-bottom:6px;"><strong>المميزات:</strong> ${(ev.strengths_ar || []).map((x) => esc(x)).join(' · ')}</div>
+                <div style="margin-bottom:8px;"><strong>للتحسين:</strong> ${(ev.improve_ar || []).map((x) => esc(x)).join(' · ')}</div>
+                <div style="padding:10px;border-radius:10px;background:var(--surface);border:1px solid var(--border);">
+                  <strong style="color:var(--brand-icon);">إجابة نموذجية:</strong>
+                  <p style="margin:4px 0 0;color:var(--ink-secondary);">${esc(ev.model_answer_ar || '')}</p>
+                </div>
+              </div>`
+            : ''
+        }
+      </section>
+    `;
+  }
+
+  function bindCareerCoachEvents(content, activeTrack) {
+    const scoreBtn = document.getElementById('runCareerScoreBtn');
+    if (scoreBtn) {
+      scoreBtn.addEventListener('click', async () => {
+        scoreBtn.disabled = true;
+        scoreBtn.innerHTML = '<span>جاري التحليل...</span>';
+        try {
+          const u = state.user || {};
+          const stats = state.stats || {};
+          const skills = [];
+          (state.myProjects || []).forEach((p) => (p.tech_stack || []).forEach((t) => { if (!skills.includes(t)) skills.push(t); }));
+          const res = await api('/api/mentor', {
+            method: 'POST',
+            body: JSON.stringify({
+              mode: 'career_score',
+              track_name_ar: (activeTrack && activeTrack.name_ar) || 'تقنية المعلومات',
+              completed_projects: stats.completed_projects || 0,
+              done_tasks: stats.done_tasks || 0,
+              total_tasks: stats.total_tasks || 1,
+              streak_count: u.streak_count || 0,
+              github_url: u.github_url || '',
+              linkedin_url: u.linkedin_url || '',
+              skills,
+            }),
+          });
+          state.careerScoreData = res;
+          try { localStorage.setItem('masarak_career_score_' + (u.username || 'u'), JSON.stringify(res)); } catch {}
+          toast('تم تحديث تقييم جاهزيتك وخطة الـ 30 يوماً!', 'success');
+          renderCareer();
+        } catch (err) {
+          toast(err.message, 'error');
+          scoreBtn.disabled = false;
+        }
+      });
+    }
+
+    const evalBtn = document.getElementById('evalInterviewBtn');
+    if (evalBtn) {
+      evalBtn.addEventListener('click', async () => {
+        const q = document.getElementById('mockQSelect').value;
+        const ans = document.getElementById('mockAnswerInput').value.trim();
+        if (ans.length < 15) {
+          toast('اكتب إجابة أوضح (15 حرفاً على الأقل) ليتم تقييمها.', 'error');
+          return;
+        }
+        evalBtn.disabled = true;
+        evalBtn.textContent = 'جاري تقييم الإجابة...';
+        try {
+          const res = await api('/api/mentor', {
+            method: 'POST',
+            body: JSON.stringify({
+              mode: 'interview_eval',
+              question: q,
+              answer: ans,
+              track_name_ar: (activeTrack && activeTrack.name_ar) || 'تقنية المعلومات',
+            }),
+          });
+          state.interviewEvalData = res;
+          toast(`تم التقييم: ${res.score}/100`, 'success');
+          renderCareer();
+        } catch (err) {
+          toast(err.message, 'error');
+          evalBtn.disabled = false;
+          evalBtn.textContent = 'قيّم إجابتي بالذكاء الاصطناعي';
+        }
+      });
+    }
+  }
+
+  function renderCareerFreelanceTab(activeTrack) {
+    const prop = state.proposalData;
+    const jobChecklistItems = [
+      'رابط معرض أعمالي العام يعمل ومحدّث بمشاريع مكتملة',
+      'تصدير السيرة الذاتية ATS PDF ووضعها جاهزة للإرسال',
+      'تفعيل ملف GitHub وإضافة README احترافي لأهم مستودعين',
+      'تحديث العنوان المهني ورابط LinkedIn',
+      'تحضير إجابة 60 ثانية تشرح أقوى مشروع عملي نفذته',
+      'إرسال 5 عروض عمل حر أو طلبات توظيف مستهدفة هذا الأسبوع',
+    ];
+    let savedChecks = {};
+    try { savedChecks = JSON.parse(localStorage.getItem('masarak_job_checks') || '{}') || {}; } catch {}
+    const checkedCount = jobChecklistItems.filter((_, i) => savedChecks[i]).length;
+
+    return `
+      <section class="card" style="margin-bottom:14px;">
+        <div class="section-block-head">
+          <div>
+            <h3>مولّد عروض العمل الحر</h3>
+            <p>أنشئ عرضاً احترافياً جاهزاً للنسخ لمنصات مستقل، خمسات، أو Upwork مرتبطاً بمعرضك.</p>
+          </div>
+        </div>
+        <div class="form-grid-2" style="margin-bottom:10px;">
+          <div class="field">
+            <label for="propPlatform">المنصة</label>
+            <select id="propPlatform" class="select">
+              <option value="مستقل">مستقل (Mostaql)</option>
+              <option value="خمسات">خمسات (Khamsat)</option>
+              <option value="Upwork">Upwork</option>
+              <option value="مباشر">عميل مباشر / واتساب</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="propDays">المدة (أيام)</label>
+            <input id="propDays" type="number" class="input ltr" value="7" min="1" max="120" />
+          </div>
+        </div>
+        <div class="form-grid-2" style="margin-bottom:10px;">
+          <div class="field">
+            <label for="propBudget">الميزانية المقترحة</label>
+            <input id="propBudget" class="input ltr" value="$250" />
+          </div>
+          <div class="field">
+            <label for="propTech">تقنياتك للمشروع</label>
+            <input id="propTech" class="input ltr" value="Flutter, Laravel, JavaScript" />
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:10px;">
+          <label for="propBrief">وصف مشروع العميل</label>
+          <textarea id="propBrief" class="textarea" style="min-height:80px;" placeholder="الصق وصف المشروع المطلوب من العميل هنا..."></textarea>
+        </div>
+        <button type="button" class="btn btn-primary btn-block" id="genProposalBtn">توليد عرض عمل حر احترافي</button>
+
+        ${
+          prop
+            ? `<div style="margin-top:12px;">
+                <div class="field" style="margin-bottom:8px;">
+                  <label>العرض بالعربية</label>
+                  <textarea id="propOutAr" class="textarea" readonly style="min-height:130px;font-size:12.5px;">${esc(prop.proposal_ar || '')}</textarea>
+                  <button type="button" class="btn btn-soft btn-sm" id="copyPropArBtn" style="margin-top:6px;">نسخ العرض العربي</button>
+                </div>
+                <div class="field">
+                  <label>English Proposal (Upwork)</label>
+                  <textarea id="propOutEn" class="textarea ltr" readonly style="min-height:120px;font-size:12.5px;">${esc(prop.proposal_en || '')}</textarea>
+                  <button type="button" class="btn btn-soft btn-sm" id="copyPropEnBtn" style="margin-top:6px;">Copy English Proposal</button>
+                </div>
+              </div>`
+            : ''
+        }
+      </section>
+
+      <section class="card" style="margin-bottom:14px;">
+        <div class="section-block-head">
+          <div>
+            <h3>حاسبة تسعير المشاريع</h3>
+            <p>احسب سعراً عادلاً بالدولار والريال السعودي مع تقسيم الدفعات إلى 3 مراحل.</p>
+          </div>
+        </div>
+        <div class="form-grid-2" style="margin-bottom:10px;">
+          <div class="field">
+            <label for="calcLevel">حجم المشروع</label>
+            <select id="calcLevel" class="select">
+              <option value="1">صغير (صفحة هبوط / مهمة محددة)</option>
+              <option value="1.5" selected>متوسط (تطبيق / موقع متكامل)</option>
+              <option value="2.2">متقدم (نظام كامل + API + لوحة تحكم)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="calcDays">أيام العمل المقدّرة</label>
+            <input id="calcDays" type="number" class="input ltr" value="7" min="1" max="120" />
+          </div>
+        </div>
+        <div class="form-grid-2" style="margin-bottom:10px;">
+          <div class="field">
+            <label for="calcRate">سعرك اليومي ($ USD)</label>
+            <input id="calcRate" type="number" class="input ltr" value="30" min="5" max="500" />
+          </div>
+          <div class="field" style="display:flex;flex-direction:column;justify-content:flex-end;gap:6px;">
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12.5px;">
+              <input type="checkbox" id="calcUrgent" /> تسليم مستعجل (+25%)
+            </label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12.5px;">
+              <input type="checkbox" id="calcSupport" checked /> دعم شهر بعد التسليم (+15%)
+            </label>
+          </div>
+        </div>
+        <div class="pricing-result-box" id="pricingResultBox"></div>
+        <button type="button" class="btn btn-soft btn-block" id="copyQuoteBtn" style="margin-top:10px;">نسخ ملخص عرض السعر</button>
+      </section>
+
+      <section class="card">
+        <div class="section-block-head">
+          <div>
+            <h3>قائمة جاهزية التقديم (${checkedCount}/${jobChecklistItems.length})</h3>
+            <p>أكمل هذه الخطوات قبل إرسال طلب التوظيف القادم.</p>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          ${jobChecklistItems.map((text, idx) => `
+            <label class="checklist-row">
+              <input type="checkbox" data-job-check="${idx}" ${savedChecks[idx] ? 'checked' : ''} />
+              <span>${esc(text)}</span>
+            </label>
+          `).join('')}
+        </div>
+      </section>
+    `;
+  }
+
+  function bindCareerFreelanceEvents(content, activeTrack) {
+    const genBtn = document.getElementById('genProposalBtn');
+    if (genBtn) {
+      genBtn.addEventListener('click', async () => {
+        const brief = document.getElementById('propBrief').value.trim();
+        if (brief.length < 10) {
+          toast('اكتب وصفاً مختصراً لمشروع العميل أولاً', 'error');
+          return;
+        }
+        genBtn.disabled = true;
+        genBtn.textContent = 'جاري صياغة العرض...';
+        try {
+          const res = await api('/api/mentor', {
+            method: 'POST',
+            body: JSON.stringify({
+              mode: 'proposal',
+              platform: document.getElementById('propPlatform').value,
+              days: document.getElementById('propDays').value,
+              budget: document.getElementById('propBudget').value,
+              tech_stack: document.getElementById('propTech').value,
+              brief,
+              author_name: (state.user && state.user.name) || 'مطوّر',
+              track_name_ar: (activeTrack && activeTrack.name_ar) || 'تطوير البرمجيات',
+              portfolio_url: state.portfolioUrl || `https://masarak-pro.netlify.app/u/${(state.user && state.user.username) || 'mazen'}`,
+            }),
+          });
+          state.proposalData = res;
+          toast('تم توليد عرض العمل الحر بنجاح!', 'success');
+          renderCareer();
+        } catch (err) {
+          toast(err.message, 'error');
+          genBtn.disabled = false;
+          genBtn.textContent = 'توليد عرض عمل حر احترافي';
+        }
+      });
+    }
+
+    const copyAr = document.getElementById('copyPropArBtn');
+    if (copyAr) copyAr.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(document.getElementById('propOutAr').value); toast('تم نسخ العرض العربي', 'success'); } catch {}
+    });
+    const copyEn = document.getElementById('copyPropEnBtn');
+    if (copyEn) copyEn.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(document.getElementById('propOutEn').value); toast('Copied English proposal', 'success'); } catch {}
+    });
+
+    function recalc() {
+      const box = document.getElementById('pricingResultBox');
+      if (!box) return;
+      const mult = Number(document.getElementById('calcLevel').value || 1);
+      const days = Math.max(1, Number(document.getElementById('calcDays').value || 1));
+      const rate = Math.max(5, Number(document.getElementById('calcRate').value || 25));
+      const urgent = document.getElementById('calcUrgent').checked;
+      const support = document.getElementById('calcSupport').checked;
+      let total = days * rate * mult;
+      if (urgent) total *= 1.25;
+      if (support) total *= 1.15;
+      const usd = Math.round(total);
+      const sar = Math.round(usd * 3.75);
+      const m1 = Math.round(usd * 0.3);
+      const m2 = Math.round(usd * 0.4);
+      const m3 = usd - m1 - m2;
+      box.innerHTML = `
+        <div style="font-size:12px;opacity:.85;">السعر المقترح العادل</div>
+        <div class="pricing-big ltr">$${usd.toLocaleString()} · ${sar.toLocaleString()} ر.س</div>
+        <div class="milestone-grid">
+          <div class="milestone-pill"><strong>$${m1}</strong>دفعة بداية (30%)</div>
+          <div class="milestone-pill"><strong>$${m2}</strong>معاينة النسخة (40%)</div>
+          <div class="milestone-pill"><strong>$${m3}</strong>تسليم نهائي (30%)</div>
+        </div>
+      `;
+      box.setAttribute('data-quote', `عرض سعر تقديري للمشروع: $${usd} (${sar} ر.س) — مقسم على 3 مراحل: 30% بداية ($${m1}) / 40% معاينة ($${m2}) / 30% تسليم نهائي ($${m3}).`);
+    }
+    ['calcLevel', 'calcDays', 'calcRate', 'calcUrgent', 'calcSupport'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('change', recalc);
+      if (el && el.tagName === 'INPUT') el.addEventListener('input', recalc);
+    });
+    recalc();
+
+    const copyQuote = document.getElementById('copyQuoteBtn');
+    if (copyQuote) copyQuote.addEventListener('click', async () => {
+      const box = document.getElementById('pricingResultBox');
+      try { await navigator.clipboard.writeText(box.getAttribute('data-quote') || ''); toast('تم نسخ عرض السعر', 'success'); } catch {}
+    });
+
+    content.querySelectorAll('[data-job-check]').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        let saved = {};
+        try { saved = JSON.parse(localStorage.getItem('masarak_job_checks') || '{}') || {}; } catch {}
+        saved[cb.getAttribute('data-job-check')] = cb.checked;
+        try { localStorage.setItem('masarak_job_checks', JSON.stringify(saved)); } catch {}
+      });
+    });
+  }
+
+  function renderCareerBadgesTab(activeTrack, badges, unlockedCount) {
+    const u = state.user || {};
+    return `
+      <section class="hero-wallet-card" style="margin-bottom:14px;">
+        <div class="hw-top">
+          <div>
+            <div class="hw-greeting">سلسلة التزامك وأوسمتك</div>
+            <div class="hw-sub">فتحت ${unlockedCount} من أصل ${badges.length} أوسمة احترافية</div>
+          </div>
+          <span class="hw-streak">
+            <span class="hw-streak-dot"></span>
+            <span>${u.streak_count || 0} أيام التزام</span>
+          </span>
+        </div>
+        <div class="hw-bar"><div class="hw-bar-fill" style="width:${Math.round((unlockedCount / badges.length) * 100)}%;"></div></div>
+      </section>
+
+      <div class="badges-grid" style="margin-bottom:16px;">
+        ${badges.map((b) => `
+          <div class="badge-tile ${b.unlocked ? 'unlocked' : 'locked'}">
+            <div class="badge-icon">${icon('trophy', 'icon icon-sm')}</div>
+            <div>
+              <div class="badge-title">${esc(b.title)} ${b.unlocked ? '✓' : ''}</div>
+              <div class="badge-desc">${esc(b.desc)} · ${esc(b.progress)}</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+
+      ${renderWeeklyChallengeCard(activeTrack)}
+
+      <div class="section-bar" style="margin-top:18px;">
+        <h3>لوحة متصدرين الخريجين</h3>
+        <span class="tag tag-accent">مباشر</span>
+      </div>
+      <div id="leaderboardSlot" class="leaderboard-list">
+        <div class="card" style="color:var(--ink-secondary);text-align:center;">جاري تحميل لوحة المتصدرين...</div>
+      </div>
+    `;
+  }
+
+  async function bindCareerBadgesEvents(content) {
+    bindWeeklyChallengeBtn(content, () => renderCareer());
+    const slot = document.getElementById('leaderboardSlot');
+    if (!slot) return;
+    try {
+      const res = await api('/api/community');
+      const list = Array.isArray(res.members) ? res.members : [];
+      state.community = list;
+      const cur = document.getElementById('leaderboardSlot');
+      if (!cur) return;
+      if (!list.length) {
+        cur.innerHTML = '<div class="card" style="text-align:center;color:var(--ink-muted);">لا توجد بيانات حالياً.</div>';
+        return;
+      }
+      cur.innerHTML = list.map((m, idx) => {
+        const rankCls = idx === 0 ? 'top-1' : idx === 1 ? 'top-2' : idx === 2 ? 'top-3' : '';
+        return `
+          <div class="leaderboard-row">
+            <div class="lb-rank ${rankCls}">${idx + 1}</div>
+            <a href="/@${esc(m.username)}" target="_blank" rel="noopener" class="lb-main">
+              <div class="lb-name">${esc(m.name || m.username)}</div>
+              <div class="lb-meta">${esc(m.track_name_ar || 'تقنية المعلومات')} · ${Number(m.completed_projects || 0)} مشاريع · ${Number(m.streak_count || 0)} أيام التزام</div>
+            </a>
+            <button type="button" class="like-btn ${m.liked ? 'liked' : ''}" data-like-profile="${esc(m.username)}" title="إعجاب">
+              ${icon('heart', 'icon icon-sm')}
+              <span class="like-count">${Number(m.likes_count || 0)}</span>
+            </button>
+          </div>
+        `;
+      }).join('');
+      cur.querySelectorAll('[data-like-profile]').forEach((b) => {
+        b.addEventListener('click', () => handleProfileLike(b));
+      });
+    } catch {
+      const cur = document.getElementById('leaderboardSlot');
+      if (cur) cur.innerHTML = '<div class="card" style="text-align:center;color:var(--ink-muted);">تعذر تحميل المتصدرين حالياً.</div>';
     }
   }
 
@@ -1156,6 +1838,12 @@
             ? `<button type="button" class="btn btn-gold btn-sm btn-block" id="portfolioOpenCertBtn">إصدار شهادة المسار الموثّقة (QR)</button>`
             : ''
         }
+        ${(() => {
+          const unlocked = computeUserBadges().filter((b) => b.unlocked);
+          return unlocked.length
+            ? `<div class="badge-strip">${unlocked.map((b) => `<span class="badge-mini">★ ${esc(b.title)}</span>`).join('')}</div>`
+            : '';
+        })()}
       </section>
 
       <div class="section-bar">
@@ -2100,9 +2788,10 @@
           اختر مساراً واحداً، نفّذ مشاريعه خطوة بخطوة، وشارك رابط معرضك مع الشركات بالعربية والإنجليزية مع رمز QR وإمكانية الحفظ بصيغة PDF.
         </p>
         <div style="margin:0 0 14px;padding:10px 12px;border-radius:12px;background:var(--lavender);font-size:12.5px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <span>تطوير: <strong class="ltr">Developer Mazen Awad</strong></span>
+          <span>تطوير: <strong>م. مازن عواض</strong> · <strong class="ltr">Developer Mazen Awad</strong></span>
           <a href="https://wa.me/967772420650" target="_blank" rel="noopener" class="ltr" style="color:var(--brand-icon);font-weight:800;text-decoration:none;">+967 772 420 650</a>
         </div>
+        <div style="font-size:12px;color:var(--ink-muted);margin-bottom:12px;text-align:center;">الإصدار <strong>v4.0</strong> — مدرّب توظيف AI · عمل حر · أوسمة · مجتمع خريجين حي</div>
         <a href="https://github.com/MazenPro34/masarak/releases/latest/download/masarak-android.apk" target="_blank" rel="noopener" class="btn btn-primary btn-block">
           تحميل تطبيق الأندرويد (APK)
         </a>

@@ -370,7 +370,7 @@
   }
 
   function mentorFallback(body) {
-    var mode = body.mode === 'interview' ? 'interview' : 'readme';
+    var mode = body.mode || 'readme';
     var titleAr = String(body.title_ar || 'مشروع عملي').trim();
     var titleEn = String(body.title_en || titleAr).trim();
     var trackAr = String(body.track_name_ar || 'تقنية المعلومات').trim();
@@ -381,6 +381,50 @@
     var demoUrl = String(body.demo_url || '').trim();
     var author = String(body.author_name || 'IT Graduate').trim();
     var pUrl = String(body.portfolio_url || 'https://masarak-pro.netlify.app/').trim();
+    if (mode === 'career_score') {
+      var comp = Math.max(0, Number(body.completed_projects || 0));
+      var dT = Math.max(0, Number(body.done_tasks || 0));
+      var tT = Math.max(1, Number(body.total_tasks || 1));
+      var strk = Math.max(0, Number(body.streak_count || 0));
+      var sk = parseTechList(body.skills);
+      var sc = Math.min(98, Math.max(15, 20 + Math.min(34, comp * 12) + Math.min(20, Math.round((dT / tT) * 20)) + Math.min(10, sk.length * 2) + Math.min(8, strk)));
+      return {
+        ok: true, provider: 'masarak-smart-mentor', mode: 'career_score', score: sc,
+        grade_ar: sc >= 80 ? 'جاهز للتقديم بثقة على الوظائف والعمل الحر' : sc >= 55 ? 'مستوى جيد جداً — أكمل التوثيق للتميز' : 'بداية قوية — ركّز على إنهاء مشروعين موثّقين',
+        strengths: ['اختيار مسار واضح (' + trackAr + ') يمنع التشتت.', comp >= 1 ? 'لديك ' + comp + ' مشاريع موثقة جاهزة للعرض.' : 'تنظيم مهامك يسرّع بناء معرضك.', strk >= 3 ? 'سلسلة التزام ممتازة (' + strk + ' أيام).' : 'بدأت فعلياً ببناء خطة مهنية واضحة.'],
+        gaps: ['أكمل 3 مشاريع عملية متنوعة بروابط معاينة حية.', 'حدّث رابط GitHub وأضف ملف README ثنائي اللغة.', 'تدرّب أسبوعياً على إجابات المقابلات بأسلوب STAR.'],
+        plan_30d: [
+          { week: 1, title_ar: 'تثبيت المشروع الرئيسي', focus_ar: 'إنجاز 50% من مهام مشروع عملي ورفعه على GitHub.', deliverable_ar: 'مستودع منظم' },
+          { week: 2, title_ar: 'الإنهاء والنشر الحي', focus_ar: 'الاختبار على الهاتف ونشر نسخة Demo.', deliverable_ar: 'رابط معاينة حية' },
+          { week: 3, title_ar: 'التوثيق والسيرة الذاتية', focus_ar: 'كتابة دراسة حالة وتصدير CV PDF.', deliverable_ar: 'معرض موثّق + CV' },
+          { week: 4, title_ar: 'المقابلات والتقديم', focus_ar: 'تقديم 10 طلبات توظيف أو عروض عمل حر.', deliverable_ar: '10 تقديمات فعلية' }
+        ]
+      };
+    }
+    if (mode === 'interview_eval') {
+      var ans = String(body.answer || '').trim();
+      var wc = ans.split(/\s+/).filter(Boolean).length;
+      var es = Math.min(94, Math.max(30, 42 + Math.round(wc * 1.2)));
+      return {
+        ok: true, provider: 'masarak-smart-mentor', mode: 'interview_eval', score: es,
+        verdict_ar: es >= 78 ? 'إجابة ممتازة ومقنعة!' : 'إجابة جيدة وتحتاج تفصيل عملي أكبر',
+        strengths_ar: ['بداية واضحة ومركّزة على السؤال.'],
+        improve_ar: ['استخدم أسلوب STAR واختم بنتيجة رقمية أو أثر واضح.'],
+        model_answer_ar: 'ابدأ بتحديد المشكلة، ثم التقنية التي اخترتها ولماذا، ثم التحدي التقني وطريقة حله، واختم بالنتيجة الملموسة في رابط مشروعك.'
+      };
+    }
+    if (mode === 'proposal') {
+      var brief = String(body.brief || 'تنفيذ مشروع تقني متكامل').trim();
+      var budget = String(body.budget || 'حسب الاتفاق').trim();
+      var days = String(body.days || '7').trim();
+      var stTxt = stack.length ? stack.join('، ') : 'أحدث التقنيات المناسبة';
+      return {
+        ok: true, provider: 'masarak-smart-mentor', mode: 'proposal',
+        proposal_ar: 'مرحباً، قرأت تفاصيل مشروعك بعناية:\n«' + brief.slice(0, 180) + '»\n\nيمكنني تنفيذ المطلوب ضمن ' + trackAr + ' باستخدام (' + stTxt + ') خلال ' + days + ' أيام بميزانية ' + budget + '.\nنماذج أعمالي: ' + pUrl + '\nمع التحية، ' + author,
+        proposal_en: 'Hi! I reviewed your brief carefully and can deliver it using ' + (stack.join(', ') || 'modern tooling') + ' in ' + days + ' days (' + budget + ').\nPortfolio: ' + pUrl + '\nBest, ' + author,
+        tips_ar: ['خصّص أول سطر بذكر تفصيل من وصف العميل.', 'أرفق رابط معرض أعمالك مباشرة.', 'اقترح تقسيم الدفعات 30% / 40% / 30%.']
+      };
+    }
     if (mode === 'readme') {
       var badges = (stack.length ? stack : ['IT']).slice(0, 6).map(function (s) {
         return '![' + s + '](https://img.shields.io/badge/' + encodeURIComponent(s) + '-4D2C87?style=flat-square)';

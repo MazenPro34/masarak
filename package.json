@@ -1,6 +1,6 @@
 {
   "name": "masarak",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "description": "مسارك — منصة بناء معرض الأعمال عبر مشاريع عملية لخريجي تقنية المعلومات",
   "main": "server.js",
   "scripts": {

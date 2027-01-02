@@ -107,6 +107,159 @@ function buildSmartInterview(body) {
   ];
 }
 
+function buildSmartCareerScore(body) {
+  const completed = Math.max(0, Number(body.completed_projects || 0));
+  const doneTasks = Math.max(0, Number(body.done_tasks || 0));
+  const totalTasks = Math.max(1, Number(body.total_tasks || 1));
+  const streak = Math.max(0, Number(body.streak_count || 0));
+  const skills = parseTechList(body.skills);
+  const trackAr = String(body.track_name_ar || 'تقنية المعلومات').trim();
+  const hasGithub = Boolean(String(body.github_url || '').trim());
+  const hasLinkedin = Boolean(String(body.linkedin_url || '').trim());
+
+  let score = 18;
+  score += Math.min(34, completed * 12);
+  score += Math.min(20, Math.round((doneTasks / totalTasks) * 20));
+  score += Math.min(10, skills.length * 2);
+  score += Math.min(8, streak);
+  if (hasGithub) score += 5;
+  if (hasLinkedin) score += 5;
+  score = Math.min(98, Math.max(15, score));
+
+  const gradeAr =
+    score >= 82
+      ? 'جاهز للتقديم بثقة على الوظائف والعمل الحر'
+      : score >= 62
+        ? 'مستوى جيد جداً — خطوات بسيطة تفصلك عن الاحتراف'
+        : score >= 42
+          ? 'بداية قوية — ركّز على إنهاء مشروعين موثّقين'
+          : 'مرحلة التأسيس — ابدأ اليوم بمشروعك العملي الأول';
+
+  const strengths = [
+    completed >= 1 ? `لديك ${completed} مشاريع موثّقة تعكس خبرتك العملية في ${trackAr}.` : `اختيارك لمسار ${trackAr} يضعك في مجال عليه طلب مرتفع.`,
+    skills.length >= 2 ? `تنوع مهاراتك التقنية (${skills.slice(0, 4).join('، ')}) يعزز ملفك.` : 'وضوح خطة التعلم لديك داخل مسارك يقلل التشتت.',
+    streak >= 3 ? `سلسلة التزام ممتازة (${streak} أيام) تثبت انضباطك المهني.` : 'استعدادك لبناء معرض أعمال رسمي خطوة تميزك عن أغلب الخريجين.',
+  ];
+
+  const gaps = [
+    completed < 3 ? 'أكمل ما لا يقل عن 3 مشاريع عملية متنوعة بروابط معاينة حية.' : 'أضف أرقاماً ونتائج قابلة للقياس داخل دراسات حالة مشاريعك.',
+    !hasGithub ? 'أضف رابط حساب GitHub الخاص بك مع ملف README احترافي لكل مستودع.' : 'تأكد من وجود لقطات شاشة وملف README ثنائي اللغة في أهم مستودعاتك.',
+    !hasLinkedin ? 'أضف رابط LinkedIn وشارك بطاقة إنجاز آخر مشروع لبناء حضورك المهني.' : 'تدرّب أسبوعياً على إجابات المقابلات التقنية باستخدام أسلوب STAR.',
+  ];
+
+  return {
+    score,
+    grade_ar: gradeAr,
+    strengths,
+    gaps,
+    plan_30d: [
+      {
+        week: 1,
+        title_ar: 'تثبيت الأساس وتجهيز المشروع الرئيسي',
+        focus_ar: `إكمال 50% من مهام مشروع عملي في ${trackAr} ورفعه على GitHub.`,
+        deliverable_ar: 'مستودع GitHub منظم مع هيكل كود واضح.',
+      },
+      {
+        week: 2,
+        title_ar: 'إنهاء التنفيذ والنشر الحي',
+        focus_ar: 'إضافة معالجة الأخطاء واختبار التجربة على الهاتف ونشر نسخة معاينة حية.',
+        deliverable_ar: 'رابط Demo يعمل + لقطات شاشة واضحة.',
+      },
+      {
+        week: 3,
+        title_ar: 'توثيق المعرض والسيرة الذاتية ATS',
+        focus_ar: 'توليد README احترافي ودراسة حالة بالعربية والإنجليزية وتصدير السيرة الذاتية PDF.',
+        deliverable_ar: 'معرض أعمال موثّق + ملف CV جاهز للإرسال.',
+      },
+      {
+        week: 4,
+        title_ar: 'المقابلات والتقديم الفعلي',
+        focus_ar: 'التدرب على 5 أسئلة مقابلة وتقديم 10 عروض عمل حر أو طلبات توظيف مستهدفة.',
+        deliverable_ar: '10 طلبات تقديم مرفقة برابط معرضك.',
+      },
+    ],
+  };
+}
+
+function buildSmartInterviewEval(body) {
+  const answer = String(body.answer || '').trim();
+  const question = String(body.question || '').trim();
+  const wordCount = answer.split(/\s+/).filter(Boolean).length;
+  const hasTechWords = /(api|sql|db|database|cache|test|security|auth|flutter|laravel|php|python|js|react|rag|owasp|أمان|اختبار|أداء|قاعدة|بيانات|مشكلة|حل|نتيجة)/i.test(answer);
+  const hasResult = /(نتيجة|تحسين|قلل|رفع|نجح|سرعة|result|improv|reduc|percent|%)/i.test(answer);
+
+  let score = 35;
+  score += Math.min(30, Math.round(wordCount * 1.1));
+  if (hasTechWords) score += 20;
+  if (hasResult) score += 12;
+  score = Math.min(95, Math.max(20, score));
+
+  return {
+    score,
+    verdict_ar: score >= 80 ? 'إجابة ممتازة ومقنعة!' : score >= 60 ? 'إجابة جيدة وتحتاج تفصيل أعمق' : 'إجابة أولية — وسّعها بأمثلة عملية',
+    strengths_ar: [
+      wordCount >= 18 ? 'طول الإجابة مناسب ويعبّر عن فكرتك بوضوح.' : 'بداية مباشرة ومركزة على السؤال.',
+      hasTechWords ? 'استخدام مصطلحات تقنية مناسبة يعكس فهماً عملياً.' : 'يمكنك تقوية الإجابة بذكر التقنية المستخدمة بالاسم.',
+    ],
+    improve_ar: [
+      !hasResult ? 'اختم إجابتك بالنتيجة الملموسة أو الأثر (مثال: تقليل الوقت أو منع الأخطاء).' : 'أضف خياراً بديلاً قارنت بينه وبين حلك النهائي.',
+      'رتّب إجابتك بأسلوب STAR: الموقف ← المهمة ← التنفيذ ← النتيجة.',
+    ],
+    model_answer_ar: `إجابة نموذجية مقترحة للسؤال «${question.slice(0, 90)}»: ابدأ بتحديد المشكلة بدقة في جملة واحدة، ثم اشرح قرارك التقني وسبب اختيار الأداة المناسبة، واذكر التحدي الذي واجهته وكيف اختبرت الحل، واختم بالنتيجة العملية التي يمكن للمقابل رؤيتها في رابط مشروعك.`,
+  };
+}
+
+function buildSmartProposal(body) {
+  const platform = String(body.platform || 'مستقل').trim();
+  const brief = String(body.brief || 'تنفيذ مشروع تقني متكامل بجودة عالية').trim();
+  const budget = String(body.budget || 'حسب الاتفاق').trim();
+  const days = String(body.days || '7').trim();
+  const name = String(body.author_name || 'مطوّر تقنية معلومات').trim();
+  const trackAr = String(body.track_name_ar || 'تطوير البرمجيات').trim();
+  const pUrl = String(body.portfolio_url || 'https://masarak-pro.netlify.app/').trim();
+  const stack = parseTechList(body.tech_stack);
+  const stackTxt = stack.length ? stack.slice(0, 5).join('، ') : 'أحدث الأدوات والتقنيات المناسبة';
+
+  const proposalAr = `مرحباً، قرأت تفاصيل مشروعك بعناية وفهمت المطلوب تماماً:
+«${brief.slice(0, 220)}»
+
+بصفتي متخصصاً في ${trackAr} وأعمل باستخدام (${stackTxt})، يمكنني تنفيذ المطلوب بخطة واضحة وجودة جاهزة للاستخدام الفعلي:
+1. تحليل المتطلبات وتأكيد هيكل التنفيذ خلال اليوم الأول.
+2. تطوير المزايا الأساسية مع تصميم متجاوب وتجربة سلسة على الهاتف والحاسوب.
+3. اختبار شامل ومعالجة الأخطاء ثم تسليم المشروع موثّقاً مع دعم ما بعد التسليم.
+
+- المدة المقترحة: ${days} أيام عمل
+- الميزانية المقترحة: ${budget}
+- نماذج أعمالي الموثّقة: ${pUrl}
+
+يسعدني البدء فوراً ومناقشة التفاصيل السريعة معك.
+مع التحية، ${name}`;
+
+  const proposalEn = `Hi there! I carefully reviewed your brief:
+"${brief.slice(0, 200)}"
+
+As a ${trackAr} builder experienced with ${stack.length ? stack.slice(0, 5).join(', ') : 'modern production tooling'}, I can deliver a clean, reliable solution in ${days} days:
+1. Clear kickoff & scope confirmation on day 1.
+2. Iterative build with responsive UI and clean error handling.
+3. Full testing, documentation, and smooth handover.
+
+- Estimated Budget: ${budget}
+- Verified Portfolio: ${pUrl}
+
+Let's connect for a quick alignment so I can get started right away.
+Best regards, ${name}`;
+
+  return {
+    proposal_ar: proposalAr,
+    proposal_en: proposalEn,
+    tips_ar: [
+      `في منصة ${platform}، خصّص أول سطر بذكر تفصيل حقيقي من وصف العميل لترفع نسبة قبول عرضك.`,
+      'أرفق رابط معرض أعمالك على مسارك مباشرة ليرى العميل مشاريعك الموثّقة بدلاً من الكلام الإنشائي.',
+      'اقترح تقسيم العمل إلى مراحل واضحة (30% بداية / 40% معاينة / 30% تسليم نهائي).',
+    ],
+  };
+}
+
 export default async (req) => {
   if (req.method !== 'POST') {
     return Response.json({ ok: false, error: 'Method not allowed' }, { status: 405 });
@@ -119,60 +272,99 @@ export default async (req) => {
     return Response.json({ ok: false, error: 'Invalid JSON body' }, { status: 400 });
   }
 
-  const mode = body.mode === 'interview' ? 'interview' : 'readme';
+  const allowedModes = ['readme', 'interview', 'career_score', 'interview_eval', 'proposal'];
+  const mode = allowedModes.includes(body.mode) ? body.mode : 'readme';
   const gatewayActive = Boolean(process.env.GEMINI_API_KEY && process.env.GOOGLE_GEMINI_BASE_URL);
 
   if (gatewayActive) {
     try {
       const ai = new GoogleGenAI({});
-      const contextSummary = JSON.stringify({
-        title_ar: body.title_ar,
-        title_en: body.title_en,
-        track_ar: body.track_name_ar,
-        track_en: body.track_name_en,
-        tech_stack: parseTechList(body.tech_stack),
-        notes: String(body.raw_notes || '').slice(0, 800),
-        completed_tasks: Array.isArray(body.completed_tasks) ? body.completed_tasks.slice(0, 8) : [],
-        github_url: body.github_url || '',
-        demo_url: body.demo_url || '',
-        author_name: body.author_name || '',
-        portfolio_url: body.portfolio_url || 'https://masarak-pro.netlify.app/',
-      });
+      const model = 'gemini-3.5-flash-lite';
 
       if (mode === 'readme') {
         const prompt =
           'Write a clean, concise, recruiter-ready GitHub README.md in Markdown (bilingual English + short Arabic headings) for the following IT student project. Include shields badges, Overview, Key Features checklist, Tech Stack, Quick Start, and Author portfolio link. Return ONLY raw Markdown without outer code fences.\n\nProject:\n' +
-          contextSummary;
-        const result = await ai.models.generateContent({
-          model: 'gemini-3.5-flash-lite',
-          contents: prompt,
-        });
+          JSON.stringify(body).slice(0, 2200);
+        const result = await ai.models.generateContent({ model, contents: prompt });
         const text = String(result && result.text ? result.text : '').trim();
         if (text.length > 80) {
-          return Response.json({
-            ok: true,
-            provider: 'netlify-ai-gateway',
-            mode: 'readme',
-            readme: text,
-          });
+          return Response.json({ ok: true, provider: 'netlify-ai-gateway', mode, readme: text });
         }
-      } else {
+      } else if (mode === 'interview') {
         const prompt =
-          'You are a senior engineering interviewer. Generate exactly 5 realistic technical and behavioral interview questions tailored to the project below. Return ONLY valid JSON with shape {"questions":[{"q_ar":"...","q_en":"...","answer_ar":"...","tip_ar":"..."}]}. All Arabic strings must be natural, crisp, and practical.\n\nProject:\n' +
-          contextSummary;
+          'You are a senior engineering interviewer. Generate exactly 5 realistic technical and behavioral interview questions tailored to the project below. Return ONLY valid JSON with shape {"questions":[{"q_ar":"...","q_en":"...","answer_ar":"...","tip_ar":"..."}]}.\n\nProject:\n' +
+          JSON.stringify(body).slice(0, 2000);
         const result = await ai.models.generateContent({
-          model: 'gemini-3.5-flash-lite',
+          model,
           contents: prompt,
           config: { responseMimeType: 'application/json' },
         });
-        const raw = String(result && result.text ? result.text : '').trim();
-        const parsed = JSON.parse(raw);
+        const parsed = JSON.parse(String(result?.text || '{}').trim());
         if (parsed && Array.isArray(parsed.questions) && parsed.questions.length >= 3) {
+          return Response.json({ ok: true, provider: 'netlify-ai-gateway', mode, questions: parsed.questions.slice(0, 5) });
+        }
+      } else if (mode === 'career_score') {
+        const prompt =
+          'You are an IT career coach for Arabic-speaking graduates. Evaluate job readiness (0-100) and build a practical 4-week (30-day) plan based on the stats below. Return ONLY valid JSON with shape {"score":72,"grade_ar":"...","strengths":["...","...","..."],"gaps":["...","...","..."],"plan_30d":[{"week":1,"title_ar":"...","focus_ar":"...","deliverable_ar":"..."}]}.\n\nProfile:\n' +
+          JSON.stringify(body).slice(0, 1800);
+        const result = await ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: { responseMimeType: 'application/json' },
+        });
+        const parsed = JSON.parse(String(result?.text || '{}').trim());
+        if (parsed && typeof parsed.score === 'number' && Array.isArray(parsed.plan_30d) && parsed.plan_30d.length >= 3) {
           return Response.json({
             ok: true,
             provider: 'netlify-ai-gateway',
-            mode: 'interview',
-            questions: parsed.questions.slice(0, 5),
+            mode,
+            score: Math.min(100, Math.max(0, Math.round(parsed.score))),
+            grade_ar: String(parsed.grade_ar || ''),
+            strengths: Array.isArray(parsed.strengths) ? parsed.strengths.slice(0, 4) : [],
+            gaps: Array.isArray(parsed.gaps) ? parsed.gaps.slice(0, 4) : [],
+            plan_30d: parsed.plan_30d.slice(0, 4),
+          });
+        }
+      } else if (mode === 'interview_eval') {
+        const prompt =
+          'You are a supportive senior tech interviewer evaluating an Arabic IT graduate answer. Return ONLY valid JSON with shape {"score":78,"verdict_ar":"...","strengths_ar":["...","..."],"improve_ar":["...","..."],"model_answer_ar":"..."}.\n\nInput:\n' +
+          JSON.stringify({ question: String(body.question || '').slice(0, 400), answer: String(body.answer || '').slice(0, 1200), track: body.track_name_ar || '' });
+        const result = await ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: { responseMimeType: 'application/json' },
+        });
+        const parsed = JSON.parse(String(result?.text || '{}').trim());
+        if (parsed && typeof parsed.score === 'number' && parsed.model_answer_ar) {
+          return Response.json({
+            ok: true,
+            provider: 'netlify-ai-gateway',
+            mode,
+            score: Math.min(100, Math.max(0, Math.round(parsed.score))),
+            verdict_ar: String(parsed.verdict_ar || ''),
+            strengths_ar: Array.isArray(parsed.strengths_ar) ? parsed.strengths_ar.slice(0, 3) : [],
+            improve_ar: Array.isArray(parsed.improve_ar) ? parsed.improve_ar.slice(0, 3) : [],
+            model_answer_ar: String(parsed.model_answer_ar || ''),
+          });
+        }
+      } else if (mode === 'proposal') {
+        const prompt =
+          'You are a winning freelance strategist for Arabic platforms (Mostaql, Khamsat) and Upwork. Write a persuasive, concise freelance proposal in BOTH Arabic and English referencing the portfolio URL. Return ONLY valid JSON with shape {"proposal_ar":"...","proposal_en":"...","tips_ar":["...","...","..."]}.\n\nDetails:\n' +
+          JSON.stringify(body).slice(0, 1800);
+        const result = await ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: { responseMimeType: 'application/json' },
+        });
+        const parsed = JSON.parse(String(result?.text || '{}').trim());
+        if (parsed && parsed.proposal_ar && parsed.proposal_en) {
+          return Response.json({
+            ok: true,
+            provider: 'netlify-ai-gateway',
+            mode,
+            proposal_ar: String(parsed.proposal_ar),
+            proposal_en: String(parsed.proposal_en),
+            tips_ar: Array.isArray(parsed.tips_ar) ? parsed.tips_ar.slice(0, 3) : [],
           });
         }
       }
@@ -182,20 +374,18 @@ export default async (req) => {
   }
 
   if (mode === 'readme') {
-    return Response.json({
-      ok: true,
-      provider: 'masarak-smart-mentor',
-      mode: 'readme',
-      readme: buildSmartReadme(body),
-    });
+    return Response.json({ ok: true, provider: 'masarak-smart-mentor', mode, readme: buildSmartReadme(body) });
   }
-
-  return Response.json({
-    ok: true,
-    provider: 'masarak-smart-mentor',
-    mode: 'interview',
-    questions: buildSmartInterview(body),
-  });
+  if (mode === 'interview') {
+    return Response.json({ ok: true, provider: 'masarak-smart-mentor', mode, questions: buildSmartInterview(body) });
+  }
+  if (mode === 'career_score') {
+    return Response.json({ ok: true, provider: 'masarak-smart-mentor', mode, ...buildSmartCareerScore(body) });
+  }
+  if (mode === 'interview_eval') {
+    return Response.json({ ok: true, provider: 'masarak-smart-mentor', mode, ...buildSmartInterviewEval(body) });
+  }
+  return Response.json({ ok: true, provider: 'masarak-smart-mentor', mode, ...buildSmartProposal(body) });
 };
 
 export const config = {
@@ -205,6 +395,6 @@ export const config = {
     action: 'rate_limit',
     aggregateBy: 'ip',
     windowSize: 60,
-    windowLimit: 20,
+    windowLimit: 30,
   },
 };
